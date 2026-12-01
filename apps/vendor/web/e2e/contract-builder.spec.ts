@@ -77,6 +77,48 @@ test.describe("contract editor fixes (plan 2.3b)", () => {
     await expect(items.getByText("Every line needs a name.")).toHaveCount(0);
   });
 
+  test("preset payments follow quantity edits and preserve manual amounts", async ({ page, api }) => {
+    await loginAs(page, api);
+    mockEditor(api);
+    await page.goto("contracts/new/?conversation=c1&scratch=1");
+    await page.getByLabel("Add a package").selectOption("svc-1");
+    const schedule = page.getByRole("region", { name: "Payment schedule" });
+    await schedule.getByRole("button", { name: "Three payments" }).click();
+    const amounts = schedule.getByLabel("Amount ($)", { exact: true });
+    await page.getByLabel("Qty", { exact: true }).fill("2");
+    await expect(amounts.first()).toHaveValue("933.33");
+    await expect(amounts.last()).toHaveValue("933.34");
+    await amounts.first().fill("500");
+    await page.getByLabel("Qty", { exact: true }).fill("3");
+    await expect(amounts.first()).toHaveValue("500");
+    await expect(amounts.last()).toHaveValue("933.34");
+    await schedule.getByRole("button", { name: "Put the difference on the last payment" }).click();
+    await expect(schedule.getByText("Scheduled $4,200.00 of $4,200.00")).toBeVisible();
+    await expect(amounts.first()).toHaveValue("500");
+  });
+
+  test("swapping the package rebuilds an automatic plan from the new package's deposit", async ({ page, api }) => {
+    await loginAs(page, api);
+    const vendor = mockEditor(api);
+    api.get("/services", {
+      items: [
+        { service_id: "svc-1", vendor_id: vendor.vendor_id, name: "Reception set", price: 1400, add_ons: [], deposit_percent: 25 },
+        { service_id: "svc-2", vendor_id: vendor.vendor_id, name: "Sangeet set", price: 2000, add_ons: [], deposit_percent: 50 },
+      ],
+      total: 2, limit: 100, offset: 0,
+    });
+    await page.goto("contracts/new/?conversation=c1&scratch=1");
+    await page.getByLabel("Add a package").selectOption("svc-1");
+    const amounts = page.getByRole("region", { name: "Payment schedule" }).getByLabel("Amount ($)", { exact: true });
+    await expect(amounts.first()).toHaveValue("350");
+    await expect(amounts.last()).toHaveValue("1050");
+
+    await page.getByRole("button", { name: "Remove Reception set" }).click();
+    await page.getByLabel("Add a package").selectOption("svc-2");
+    await expect(amounts.first()).toHaveValue("1000");
+    await expect(amounts.last()).toHaveValue("1000");
+  });
+
   test("Preview as client shows the contract as the client reads it", async ({ page, api }) => {
     await loginAs(page, api);
     mockEditor(api);

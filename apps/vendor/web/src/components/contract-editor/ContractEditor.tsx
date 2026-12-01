@@ -69,6 +69,7 @@ import {
   presetSchedule,
   problemsByStep,
   scheduledCents,
+  resizeSchedule,
   toDocument,
   toTemplate,
   totalCents,
@@ -337,10 +338,6 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   const [priceChanges, setPriceChanges] = useState<{ name: string; was: string; now: string }[]>([]);
   const [heldClash, setHeldClash] = useState<{ message: string; mode: "send" | "draft" | "save" } | null>(null);
 
-  // Whether the payment plan is still the one drafted for the vendor — see
-  // usualSchedule. Any edit to the plan itself makes it theirs.
-  const [autoPlan, setAutoPlan] = useState(true);
-
   // Problems show under the block that has them once the vendor has left it
   // (touched) or pressed Send (showAll) — not while a block is being filled.
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
@@ -377,19 +374,22 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   const set = (patch: Partial<Draft>) =>
     setDraft((d) => {
       let next = { ...d, ...patch };
-      if (!("schedule" in patch) && autoPlan && ("lines" in patch || "discount" in patch)) {
-        next.schedule = usualSchedule(next, services, vendor);
+      if (!("schedule" in patch) && ("lines" in patch || "discount" in patch)) {
+        // A plan still the editor's (every row weighted) is rebuilt when the
+        // package changes, since its deposit % comes from that package; a
+        // quantity or discount only resizes it. A typed plan never moves.
+        const automatic = d.schedule.length > 0 && d.schedule.every((row) => row.weight);
+        const packageOf = (lines: Draft["lines"]) => lines.find((l) => l.kind === "package")?.serviceId;
+        next.schedule = !d.schedule.length || (automatic && packageOf(next.lines) !== packageOf(d.lines))
+          ? usualSchedule(next, services, vendor)
+          : resizeSchedule(d.schedule, totalCents(next));
       }
       // A window (typed, or a package's own) needs its section to show in.
       if ("cancellationDays" in patch) next = withCancellationSection(next);
       return next;
     });
 
-  /** An edit to the plan itself. */
-  const setPlan = (schedule: InstallmentDraft[]) => {
-    setAutoPlan(false);
-    set({ schedule });
-  };
+  const setPlan = (schedule: InstallmentDraft[]) => set({ schedule });
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login?next=/contracts/new&role=vendor");
@@ -451,7 +451,6 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
             replaceDraft(withCancellationSection(fromContract(existing)));
             if (proposalId) setStaleProposal(true);
           }
-          setAutoPlan(false);
           return;
         }
         const asked = requests?.items.find((b) => b.booking_id === requestId) ?? null;
@@ -540,8 +539,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
           // quantity they asked.
           if (asked) applied = keepRequestedLine(applied, start, asked.service_id);
           applied.schedule = fitSchedule(applied.schedule, applied.dateIso, todayIso());
-          if (applied.schedule.length) setAutoPlan(false);
-          else applied.schedule = usualSchedule(applied, usable, mine);
+          if (!applied.schedule.length) applied.schedule = usualSchedule(applied, usable, mine);
           replaceDraft(applied);
           setPriceChanges(templatePriceChanges(picked.body, usable));
           if (!isTemplate) setTemplateNotice(`Started from “${picked.name}”. Check the items and payments before sending.`);
@@ -827,7 +825,6 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     if (!t) return;
     setStartedFrom(t);
     const body = t.body;
-    if (body.schedule?.length) setAutoPlan(false);
     // A template replaces items, sections and payments; keep what was there
     // so it can come back (2026-10-26: typed lines vanished with no undo).
     setUndoDraft(draft);
@@ -835,7 +832,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     replaceDraft((d) => {
       const applied = applyTemplate(d, body, services);
       applied.schedule = fitSchedule(applied.schedule, applied.dateIso, todayIso());
-      return autoPlan && !body.schedule?.length ? { ...applied, schedule: usualSchedule(applied, services, vendor) } : applied;
+      return !applied.schedule.length ? { ...applied, schedule: usualSchedule(applied, services, vendor) } : applied;
     });
     setTemplateNotice(`Loaded “${t.name}” over what you had. Check the items and payments before sending.`);
   }

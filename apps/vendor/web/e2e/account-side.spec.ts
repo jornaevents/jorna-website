@@ -49,6 +49,29 @@ test.describe("which side an account is on", () => {
     await expect(page).toHaveURL(/\/app\/vendor-onboarding\/?$/);
   });
 
+  test("a returning vendor in setup overrides a client return path", async ({ page, api }) => {
+    await stubClientApp(page);
+    api.post("/auth/login", mockTokenPair());
+    api.get("/me", mockUser(UNFINISHED_VENDOR));
+    api.error("GET", "/vendors/me", 404, "Not a vendor");
+    api.get("/vendors/categories", { categories: [] });
+    api.get("/bundles", []);
+
+    await signIn(page, "login/?next=%2Fclient%2Fmessages%2F");
+
+    await expect(page).toHaveURL(/\/app\/vendor-onboarding\/?$/);
+  });
+
+  test("an old account with a vendor hint still enters setup", async ({ page, api }) => {
+    api.post("/auth/login", mockTokenPair());
+    api.get("/me", mockUser({ is_vendor: false, signup_side: null }));
+    api.error("GET", "/vendors/me", 404, "Not a vendor");
+    api.get("/vendors/categories", { categories: [] });
+    api.get("/bundles", []);
+    await signIn(page, "login/?role=vendor");
+    await expect(page).toHaveURL(/\/app\/vendor-onboarding\/?$/);
+  });
+
   test("a client who signed up as one isn't sent to vendor setup by a vendor-side link", async ({ page, api }) => {
     await stubClientApp(page);
     api.post("/auth/login", mockTokenPair());
@@ -154,6 +177,19 @@ test.describe("Google from the shared sign-in page", () => {
     await expect(page).toHaveURL(/\/app\/vendor-onboarding\/?$/);
     const [call] = api.requestsTo("POST", "/auth/google/register");
     expect((call.body as { side?: string }).side).toBe("vendor");
+  });
+
+  test("Google sign-in resumes vendor setup ahead of a client return path", async ({ page, api }) => {
+    await stubClientApp(page);
+    await seedGoogleSession(page);
+    await page.addInitScript(() => localStorage.setItem("jorna_oauth_next", "/client/messages/"));
+    api.post("/auth/google/lookup", { ...mockTokenPair(), user_id: "user-1", email: "asha@example.com", is_new_user: false });
+    api.get("/me", mockUser(UNFINISHED_VENDOR));
+    api.error("GET", "/vendors/me", 404, "Not a vendor");
+    api.get("/vendors/categories", { categories: [] });
+    api.get("/bundles", []);
+    await page.goto("auth/callback/");
+    await expect(page).toHaveURL(/\/app\/vendor-onboarding\/?$/);
   });
 
   test("an existing account signs straight in, with no question", async ({ page, api }) => {

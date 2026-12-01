@@ -261,7 +261,6 @@ function ConversationInner() {
   function inquirySent() {
     setInquiring(false);
     void loadMessages();
-    if (conversationId) getConversation(conversationId).then(setMeta, () => {});
   }
   const sidebarBooking =
     messages.findLast((m) => m.kind === "contract" && typeof m.meta?.booking_id === "string")?.meta?.booking_id ??
@@ -277,7 +276,7 @@ function ConversationInner() {
     {sidebarVendor ? (
       // On a phone it's behind Details, above the thread.
       <div className={`order-first lg:order-none lg:col-start-2 lg:row-start-1 ${showDetails ? "" : "max-lg:hidden"}`}>
-        <ChatSidebar vendorId={sidebarVendor} bookingId={sidebarBooking} />
+        <ChatSidebar vendorId={sidebarVendor} bookingId={sidebarBooking} lastStep={lastStep} />
       </div>
     ) : null}
     <div className="flex h-[calc(100vh-8rem)] min-w-0 flex-col lg:col-start-1 lg:row-start-1">
