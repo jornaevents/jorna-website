@@ -10,7 +10,7 @@
 // unpriced radius doesn't stop a booking and a missing service does — so the
 // vendor pages wait on that (#162) and send anyone without one back here.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@jorna/shared/lib/api";
@@ -81,6 +81,7 @@ export default function VendorOnboardingPage() {
   // further along never sees a flash of step 1.
   const [step, setStep] = useState<Step | null>(null);
   const [resumed, setResumed] = useState(false);
+  const initializedAccount = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -118,7 +119,7 @@ export default function VendorOnboardingPage() {
   const userLocation = user?.location ?? null;
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || initializedAccount.current === userId) return;
     let cancelled = false;
     Promise.all([listVendorCategories(), getMyVendor()])
       .then(async ([tax, mine]) => {
@@ -132,7 +133,10 @@ export default function VendorOnboardingPage() {
           // fail closed: a network hiccup must not read as "nothing to check".
           try {
             const bundles = await listBundles();
-            if (!cancelled) setStep(hasActiveBookings(bundles) ? "blocked" : "offer");
+            if (!cancelled) {
+              initializedAccount.current = userId;
+              setStep(hasActiveBookings(bundles) ? "blocked" : "offer");
+            }
           } catch (err) {
             if (!cancelled) setError(err instanceof ApiError ? err.message : "Couldn't check your account.");
           }
@@ -151,6 +155,7 @@ export default function VendorOnboardingPage() {
 
         const svc = await listServices({ vendor_id: mine.vendor_id, limit: 100 }).catch(() => null);
         if (cancelled) return;
+        initializedAccount.current = userId;
         if (svc?.items.length) {
           // Already bookable: nothing left to set up.
           router.replace("/overview");

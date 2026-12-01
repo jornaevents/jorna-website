@@ -45,7 +45,7 @@ const HEADING: PageHeading = {
 export function MessagesHubSkeleton() {
   return (
     <PageSkeleton heading={HEADING} label="Loading your messages…">
-      <div className="grid overflow-hidden rounded-2xl border border-card-edge bg-card shadow-[var(--shadow-card)] md:h-[calc(100vh-13rem)] md:min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_17rem]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-card-edge bg-card shadow-[var(--shadow-card)] md:h-[calc(100vh-13rem)] md:min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_17rem]">
         <div className="border-line-soft md:border-r">
           <div className="grid gap-2 px-4 pb-3 pt-4">
             <Bar className="h-2.5 w-12" />
@@ -266,20 +266,23 @@ export function MessagesHub() {
 
   // The vendor id doesn't change between polls; only a failed lookup is retried.
   const vendorId = useRef<string | null>(null);
+  const contextRequest = useRef(0);
   /** Bookings and the leads pipeline: what each thread is to the vendor.
    *  Null for whichever couldn't be loaded, so a failed refresh keeps the
    *  last good copy instead of wiping every label. */
   const fetchContext = useCallback(async () => {
+    const request = ++contextRequest.current;
     if (!vendorId.current) vendorId.current = (await myVendor().catch(() => null))?.vendor_id ?? null;
     const id = vendorId.current;
     const [b, p] = await Promise.all([
       id ? listVendorBookings(id, { limit: 100 }).then((r) => r.items).catch(() => null) : Promise.resolve(null),
       getPipeline().catch(() => null),
     ]);
-    return { bookings: b, pipeline: p };
+    return { bookings: b, pipeline: p, request };
   }, []);
 
-  const applyContext = useCallback((ctx: { bookings: VendorBooking[] | null; pipeline: Pipeline | null }) => {
+  const applyContext = useCallback((ctx: Awaited<ReturnType<typeof fetchContext>>) => {
+    if (ctx.request !== contextRequest.current) return;
     if (ctx.bookings) setBookings(ctx.bookings);
     if (ctx.pipeline) setPipeline(ctx.pipeline);
   }, []);
@@ -295,15 +298,27 @@ export function MessagesHub() {
         .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Couldn't load your messages."));
     // Labels come from the pipeline and bookings, so they refresh with the
     // list: a request or a signature elsewhere shows here without a reload.
-    const refreshContext = () => fetchContext().then((ctx) => !cancelled && applyContext(ctx));
+    let loadingContext = false;
+    const refreshContext = async () => {
+      if (loadingContext) return;
+      loadingContext = true;
+      try {
+        const ctx = await fetchContext();
+        if (!cancelled) applyContext(ctx);
+      } finally {
+        loadingContext = false;
+      }
+    };
     refresh();
     refreshContext();
     const poll = setInterval(() => {
       refresh();
       refreshContext();
     }, 25000);
+    window.addEventListener("focus", refreshContext);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", refreshContext);
       clearInterval(poll);
     };
   }, [user, fetchContext, applyContext]);
@@ -427,11 +442,15 @@ export function MessagesHub() {
   // A marketplace request carries its own details. Otherwise a contract waits
   // for the client's inquiry form; an older backend (no has_inquiry) keeps
   // the old way.
+  const bookedThread = selected?.booking_id ? bookings.find((booking) => booking.booking_id === selected.booking_id) : null;
+  // Held back only for a booking known to be signed: the list is capped at
+  // 100 and starts empty, so a booking missing from it says nothing.
+  const canStartContract = !bookedThread?.signed_at;
   const needsInquiry = Boolean(
-    selected && relation && !openContract && otherMember && !relation.requestId && selected.has_inquiry === false,
+    selected && relation && !openContract && otherMember && canStartContract && !relation.requestId && selected.has_inquiry === false,
   );
   const sendContractHref =
-    selected && relation && !openContract && otherMember && !needsInquiry
+    selected && relation && !openContract && otherMember && !needsInquiry && canStartContract
       ? relation.requestId
         ? `/contracts/new?request=${relation.requestId}`
         : `/contracts/new?conversation=${selected.conversation_id}${relation.leadId ? `&lead=${relation.leadId}` : ""}`
@@ -514,12 +533,12 @@ export function MessagesHub() {
 
       <section
         aria-label="Messages"
-        className="grid overflow-hidden rounded-2xl border border-card-edge bg-card shadow-[var(--shadow-card)] md:h-[calc(100vh-13rem)] md:min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_17rem]"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-card-edge bg-card shadow-[var(--shadow-card)] md:h-[calc(100vh-13rem)] md:min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_17rem]"
       >
         {/* Conversations. On a phone, the list or the thread, not both. */}
         <aside
           aria-label="Conversations"
-          className={`min-h-0 flex-col border-line-soft md:flex md:border-r ${selected ? "hidden" : "flex"}`}
+          className={`min-h-0 min-w-0 flex-col border-line-soft md:flex md:border-r ${selected ? "hidden" : "flex"}`}
         >
           <div className="flex items-end justify-between gap-2 px-4 pb-3 pt-4">
             <div>
@@ -604,7 +623,7 @@ export function MessagesHub() {
         </aside>
 
         {/* The thread. */}
-        <div className={`min-h-0 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
+        <div className={`min-h-0 min-w-0 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
           {selected ? (
             <>
               <div className="flex items-center gap-3 border-b border-line-soft px-4 py-3">
@@ -664,6 +683,9 @@ export function MessagesHub() {
                 currentUserId={user.user_id}
                 conversation={selected}
                 offerLink={vendorOfferLink}
+                inquiryLeadHref={(leadId) => pipeline?.items.some((item) => item.lead_id === leadId)
+                  ? `/leads?open=${encodeURIComponent(`lead:${leadId}`)}`
+                  : undefined}
                 onLive={setLive}
                 placeholder={`Message ${title(selected)}`}
               />

@@ -46,7 +46,7 @@ export const myServices = (vendorId: string) => cachedRead(`services:${vendorId}
 export const vendorEarnings = (vendorId: string) => cachedRead(`earnings:${vendorId}`, () => getEarnings(vendorId));
 
 
-export const leadPipeline = () => cachedRead(PIPELINE, getPipeline);
+export const leadPipeline = (revalidate = false) => cachedRead(PIPELINE, getPipeline, revalidate);
 
 export const myLeads = () => cachedRead(LEADS, listLeads);
 

@@ -83,6 +83,7 @@ test.describe("vendor messages hub (/messages)", () => {
     await expect(page).toHaveURL(/messages\/?\?id=c-booked/);
     const details = page.getByRole("complementary", { name: "Details" });
     await expect(details.getByRole("link", { name: "View booking" })).toHaveAttribute("href", /my-bookings\/?\?id=bk1/);
+    await expect(page.getByRole("link", { name: "Send contract" })).toHaveCount(0);
     await expect(details.getByRole("link", { name: /Service agreement/ })).toBeVisible();
 
     await page.getByLabel("Write a message").fill("See you on the day!");
@@ -476,7 +477,7 @@ test.describe("vendor messages labels and tabs", () => {
           meta: {
             service_id: "svc-1", service_name: "Sangeet coverage",
             inquiry: {
-              lead_id: "l7", service_name: "Sangeet coverage", event_type: "Sangeet", event_date_iso: "2030-03-12",
+              lead_id: "l1", service_name: "Sangeet coverage", event_type: "Sangeet", event_date_iso: "2030-03-12",
               event_location: "Edison, NJ", guest_count: 180, note: "Can you do a mehndi too?",
             },
           },
@@ -491,7 +492,98 @@ test.describe("vendor messages labels and tabs", () => {
     for (const text of ["Sangeet coverage", "Edison, NJ", "About 180", "Can you do a mehndi too?"]) {
       await expect(page.getByText(text, { exact: false }).last()).toBeVisible();
     }
-    await expect(page.getByRole("link", { name: "View lead" })).toHaveAttribute("href", /\/leads\/?\?open=lead%3Al7$/);
+    await expect(page.getByRole("link", { name: "View lead" })).toHaveAttribute("href", /\/leads\/?\?open=lead%3Al1$/);
   });
 });
 
+test("the narrow inbox scrolls within its tabs and the chat controls are clickable", async ({ page, api }) => {
+  test.setTimeout(60_000);
+  await loginAs(page, api);
+  mockHub(api);
+  api.post("/conversations/c-booked/messages", {
+    message_id: "m-narrow", conversation_id: "c-booked", sender_id: "user-1",
+    content: "See you there", created_at: now, kind: "text",
+  });
+  api.post("/blocks/client-c-booked", {});
+  for (const width of [320, 375, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("messages/");
+    const tab = page.getByRole("tab", { name: /Unread/ });
+    const more = page.getByRole("button", { name: "Scroll Show tabs right" });
+    if (await more.isVisible()) await more.click();
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    await page.goto("conversation/?id=c-booked");
+    await expect(page).toHaveURL(/messages\/?\?id=c-booked/);
+    const input = page.getByLabel("Write a message");
+    await input.fill("See you there");
+    if (width === 320) await page.setViewportSize({ width, height: 520 });
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    const block = page.getByRole("button", { name: "Block", exact: true }).filter({ visible: true });
+    for (const button of [send, block]) {
+      await button.click({ trial: true });
+      const bounds = (await button.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    }
+    if (width === 320) {
+      await send.click();
+      await expect(page.getByText("See you there", { exact: true })).toBeVisible();
+      await block.click();
+      await expect(page.getByText(/Blocked. You won't see/)).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+
+test("a historical inquiry for a signed booking has no stale View lead action", async ({ page, api }) => {
+  await loginAs(page, api);
+  mockHub(api);
+  api.get("/conversations/c-booked/messages", {
+    items: [{
+      message_id: "historical-inquiry", conversation_id: "c-booked", sender_id: "client-c-booked",
+      content: "Inquiry: Reception", created_at: now, kind: "text",
+      meta: { inquiry: { lead_id: "converted", service_name: "Reception", event_type: "Wedding" } },
+    }],
+    total: 1, limit: 100, offset: 0,
+  });
+  await page.goto("messages/?id=c-booked");
+  await expect(page.getByText("New inquiry")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View booking" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View lead" })).toHaveCount(0);
+});
+
+
+test("the standalone conversation composer and moderation remain usable at 320px", async ({ page, api }) => {
+  await page.setViewportSize({ width: 320, height: 580 });
+  await loginAs(page, api);
+  api.error("GET", "/vendors/me", 404, "Not a vendor");
+  const thread = conv("standalone", "Independent Studio ".repeat(8).trim());
+  api.get("/conversations/standalone", thread);
+  api.get("/conversations/standalone/messages", { items: [], total: 0, limit: 100, offset: 0 });
+  api.post("/conversations/standalone/messages", {
+    message_id: "standalone-reply", conversation_id: "standalone", sender_id: "user-1",
+    content: "A reply", created_at: now, kind: "text",
+  });
+  api.post("/blocks/client-standalone", {});
+  await page.goto("conversation/?id=standalone");
+  await page.getByLabel("Write a message").fill("A reply");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("A reply", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Block", exact: true }).click();
+  await expect(page.getByText(/Blocked. You won't see/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("a booking thread outside the loaded bookings still offers Send contract", async ({ page, api }) => {
+  await loginAs(page, api);
+  mockHub(api);
+  // Older than the 100 bookings the hub loads: not known to be signed.
+  api.get("/conversations", [conv("c-old", "Anita Rao", { subject_type: "booking", booking_id: "bk-old" })]);
+  await page.goto("messages/?id=c-old");
+  const details = page.getByRole("complementary", { name: "Details" });
+  await expect(details.getByRole("link", { name: "Send contract" })).toBeVisible();
+});

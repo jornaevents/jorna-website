@@ -284,7 +284,7 @@ function ConversationInner() {
           saying whose chat you were in. Survivable when every chat was one
           plan's group; not once a client has a thread per vendor and a question
           they asked a fortnight ago. */}
-      <div className="flex items-start justify-between gap-3 pb-3">
+      <div className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <Link href="/messages" className="text-sm text-ink-soft hover:text-ink">
             ← Messages
@@ -312,7 +312,7 @@ function ConversationInner() {
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {sidebarVendor ? (
             <button
               type="button"

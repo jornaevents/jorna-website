@@ -31,14 +31,16 @@ export function VenueLocationFields({
         check-in is measured against, so it&apos;s required.
       </p>
       <div className="mt-3 grid gap-3">
-        <AddressStringFields
-          value={form.location}
-          onChange={(location) => setForm((f) => ({ ...f, location }))}
-        />
+        <div data-package-field="address">
+          <AddressStringFields
+            value={form.location}
+            onChange={(location) => setForm((f) => ({ ...f, location }))}
+          />
+        </div>
         {/* The pin comes from the address lookup below; the raw
             numbers are only for fixing a pin that landed on the
             wrong door. */}
-        <details className="rounded-lg border border-line-soft px-3 py-2">
+        <details data-package-field="coordinates" className="rounded-lg border border-line-soft px-3 py-2">
           <summary className="cursor-pointer text-xs text-ink-soft">
             {form.venue_latitude != null && form.venue_longitude != null
               ? `Pin set (${form.venue_latitude.toFixed(4)}, ${form.venue_longitude.toFixed(4)}) — adjust by hand`

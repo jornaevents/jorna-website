@@ -71,3 +71,36 @@ test("a chat says where prices and changes are handled", async ({ page, api }) =
   await page.goto("conversation/?id=c1");
   await expect(page.getByText("Prices and changes are handled in your event.")).toBeVisible();
 });
+
+
+test("long previews and vendor names fit the inbox and chat at narrow and desktop widths", async ({ page, api }) => {
+  test.setTimeout(60_000);
+  await loginAs(page, api);
+  shell(api);
+  api.get("/bundles", []);
+  const rows = [
+    conv("long", "Studio".repeat(35), { vendor_id: "v1", unread_count: 9, last_message: { content: "message".repeat(140), created_at: now } }),
+    conv("spaced", "A long spaced studio name ".repeat(12).trim(), { vendor_id: "v2", last_message: { content: "An ordinary long preview with spaces. ".repeat(30), created_at: now } }),
+  ];
+  api.get("/conversations", rows);
+  for (const row of rows) {
+    api.get(`/conversations/${row.conversation_id}`, row);
+    api.get(`/conversations/${row.conversation_id}/messages`, { items: [], total: 0, limit: 100, offset: 0 });
+  }
+  for (const width of [320, 375, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("messages/");
+    await expect(page.getByText("9", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const row of rows) {
+      await page.getByRole("link").filter({ hasText: row.name }).click();
+      await expect(page.getByRole("heading", { name: row.name, exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      const details = page.getByRole("button", { name: "Details", exact: true });
+      if (await details.isVisible()) await details.click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.getByRole("button", { name: "Report this person" }).click({ trial: true });
+      await page.goto("messages/");
+    }
+  }
+});

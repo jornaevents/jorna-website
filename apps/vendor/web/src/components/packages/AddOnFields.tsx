@@ -18,6 +18,7 @@ export function AddOnFields({ form, setForm }: { form: FormState; setForm: Dispa
           {form.add_ons.map((a, i) => (
             <div key={a.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2">
               <input
+                data-package-field={`addon-name-${i}`}
                 aria-label={`Add-on ${i + 1} name`}
                 placeholder="Extra hour"
                 value={a.name}
@@ -32,6 +33,7 @@ export function AddOnFields({ form, setForm }: { form: FormState; setForm: Dispa
                 className="min-w-0 flex-1 rounded-xl border border-card-edge bg-ground-2 px-3 py-2 text-sm text-ink outline-none focus:border-gold"
               />
               <input
+                data-package-field={`addon-price-${i}`}
                 aria-label={`Add-on ${i + 1} price`}
                 inputMode="decimal"
                 placeholder="$"
