@@ -375,9 +375,14 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     setDraft((d) => {
       let next = { ...d, ...patch };
       if (!("schedule" in patch) && ("lines" in patch || "discount" in patch)) {
-        next.schedule = d.schedule.length
-          ? resizeSchedule(d.schedule, totalCents(next))
-          : usualSchedule(next, services, vendor);
+        // A plan still the editor's (every row weighted) is rebuilt when the
+        // package changes, since its deposit % comes from that package; a
+        // quantity or discount only resizes it. A typed plan never moves.
+        const automatic = d.schedule.length > 0 && d.schedule.every((row) => row.weight);
+        const packageOf = (lines: Draft["lines"]) => lines.find((l) => l.kind === "package")?.serviceId;
+        next.schedule = !d.schedule.length || (automatic && packageOf(next.lines) !== packageOf(d.lines))
+          ? usualSchedule(next, services, vendor)
+          : resizeSchedule(d.schedule, totalCents(next));
       }
       // A window (typed, or a package's own) needs its section to show in.
       if ("cancellationDays" in patch) next = withCancellationSection(next);
