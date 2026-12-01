@@ -245,11 +245,12 @@ function VendorInner() {
       label: "Rating",
     });
   }
-  if (vendor.num_events) tiles.push({ value: vendor.num_events, label: "Events done" });
+  if (vendor.num_events) tiles.push({ value: vendor.num_events, label: "Events completed" });
   if (vendor.travel_radius_miles) {
-    tiles.push({ value: `${vendor.travel_radius_miles} mi`, label: "Travel radius" });
-  } else if (vendor.open_to_long_distance) {
-    tiles.push({ value: "Yes", label: "Long-distance" });
+    tiles.push({ value: `Up to ${vendor.travel_radius_miles} miles`, label: "Typical travel range" });
+  }
+  if (vendor.open_to_long_distance) {
+    tiles.push({ value: "By request", label: "Long-distance travel" });
   }
 
   return (
@@ -392,12 +393,10 @@ function VendorInner() {
         <>
           <div className="mt-12 rounded-2xl border border-card-edge bg-panel p-6 text-center">
             <p className="text-ink-soft">
-              Want this vendor on your team? Send them an inquiry, or build a bundle and we&apos;ll
-              match them to your date and budget.
+              Share your plans with this vendor to ask about availability and pricing.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <LinkButton href="/plan">Build my bundle</LinkButton>
-              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} />
+              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" label="Get a quote" />
               {/* A message thread needs an account; signed out, the inquiry is the way in. */}
               {user ? <AskVendor vendorId={vendor.vendor_id} /> : null}
             </div>

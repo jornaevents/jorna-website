@@ -521,7 +521,9 @@ function ConversationInner() {
       ) : null}
       {/* Contracts arrive here as cards (backend DECISIONS #48); what they
           say is settled on the contract and in the event, not by message. */}
-      <p className="mt-2 text-center text-xs text-ink-faint">Prices and changes are handled in your event.</p>
+      {sidebarBooking ? (
+        <p className="mt-2 text-center text-xs text-ink-faint">Review prices and changes in your contract.</p>
+      ) : null}
     </div>
     {inquiring && sidebarVendor ? (
       <InquirySheet

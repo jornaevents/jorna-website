@@ -166,7 +166,10 @@ test.describe("marketplace search", () => {
     const dinner = page.getByRole("link", { name: /Plated dinner/ });
     await expect(dinner).toContainText("From $38 per person");
 
-    await page.getByRole("region", { name: "Your event" }).getByLabel("Guests").fill("200");
+    const quantities = page.getByRole("region", { name: "Your event" });
+    await expect(quantities.getByText(/numbers are examples/)).toBeVisible();
+    await expect(quantities.getByLabel("Guests")).toHaveValue("");
+    await quantities.getByLabel("Guests").fill("200");
     await expect.poll(() => asked.at(-1)?.get("guests")).toBe("200");
     await expect(dinner).toContainText("$7,600 est. total");
     await expect(dinner).toContainText("$38 per person × 200 guests");
