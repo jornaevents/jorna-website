@@ -99,6 +99,7 @@ test.describe("vendor leads (/leads)", () => {
     await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
     const list = page.getByRole("region", { name: "Pipeline" });
     await expect(list.getByText("Meera Shah")).toBeVisible();
+    await expect(page.getByText("Inquiries and unsent drafts")).toBeVisible();
     await expect(list.getByText("Needs your attention").first()).toBeVisible();
     await expect(list.getByText("Instagram Couple")).toHaveCount(0);
 
@@ -355,4 +356,21 @@ test.describe("vendor leads (/leads)", () => {
     await page.getByRole("button", { name: /Neha Patel/ }).click();
     await expect(page.getByRole("dialog").getByRole("button", { name: /inquiry link/ })).toHaveCount(0);
   });
+});
+
+
+test("refocusing updates the draft estimate in the row and open drawer", async ({ page, api }) => {
+  await loginAs(page, api);
+  mockLeads(api);
+  await page.goto("leads/?open=booking%3Ad1");
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText(/2,500/)).toBeVisible();
+  api.get("/leads/pipeline", {
+    ...PIPELINE, items: PIPELINE.items.map((lead) =>
+      lead.id === "booking:d1" ? { ...lead, estimated_value_cents: 345000 } : lead
+    ),
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(drawer.getByText(/3,450/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pipeline" }).getByText(/3,450/)).toBeVisible();
 });

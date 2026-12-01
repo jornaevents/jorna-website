@@ -123,3 +123,19 @@ test.describe("vendor contracts list (/contracts)", () => {
     await expect(draft.getByRole("link", { name: "View as client" })).toHaveCount(0);
   });
 });
+
+
+test("the last contract filter is reachable on a narrow screen", async ({ page, api }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await loginAs(page, api);
+  const vendor = mockVendorDetail();
+  api.get("/vendors/me", vendor);
+  api.get(`/bookings/vendor/${vendor.vendor_id}`, { items: [], total: 0, limit: 100, offset: 0 });
+  await page.goto("contracts/");
+  const more = page.getByRole("button", { name: "Scroll Contract status tabs right" });
+  await more.click();
+  const last = page.getByRole("tab", { name: /Declined & void/ });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

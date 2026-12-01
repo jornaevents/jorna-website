@@ -724,12 +724,12 @@ function LeadsInner() {
 
   const dataVersion = useDataVersion();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (revalidate: boolean) => {
     // Side by side: the pipeline doesn't wait on the vendor check. Its failure
     // is held until we know this is a vendor, whose page it is to report it.
     const [mine, pipeline] = await Promise.all([
       myVendor(),
-      leadPipeline().then(
+      leadPipeline(revalidate).then(
         (value) => ({ value }),
         (error: unknown) => ({ error }),
       ),
@@ -742,18 +742,28 @@ function LeadsInner() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    load()
-      .then((r) => {
-        if (cancelled) return;
-        if (r === "not-vendor") router.replace("/vendor-onboarding");
-        else {
-          setError(null);
-          setPipeline(r.pipeline);
-        }
-      })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Couldn't load your leads."));
+    let pending = false;
+    const refresh = (revalidate: boolean) => {
+      if (pending) return;
+      pending = true;
+      void load(revalidate)
+        .then((r) => {
+          if (cancelled) return;
+          if (r === "not-vendor") router.replace("/vendor-onboarding");
+          else {
+            setError(null);
+            setPipeline(r.pipeline);
+          }
+        })
+        .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Couldn't load your leads."))
+        .finally(() => { pending = false; });
+    };
+    const onFocus = () => refresh(true);
+    refresh(false);
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
     };
   }, [user, load, router, tick, dataVersion]);
 
@@ -799,7 +809,7 @@ function LeadsInner() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile icon="leads" tone="amber" label="Inquiries" value={c.inquiries} note="No contract sent yet" />
+        <StatTile icon="leads" tone="amber" label="Inquiries" value={c.inquiries} note="Inquiries and unsent drafts" />
         <StatTile icon="clock" tone="green" label="Waiting on client" value={c.waiting} note="No action needed" />
         <StatTile icon="messages" tone="red" label="Needs your attention" value={c.needs_you} />
       </div>

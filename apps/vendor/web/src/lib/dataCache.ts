@@ -166,13 +166,14 @@ function fetchInto(key: string, load: () => Promise<unknown>): Promise<unknown> 
 
 /** `load()`'s answer for `key`, from memory when there is one (see the top of
  *  this file). A failure is never remembered, so a blip can't pin an error. */
-export function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+export function cachedRead<T>(key: string, load: () => Promise<T>, revalidate = false): Promise<T> {
   if (!ownerKnown && hasStored()) {
     return ownerSettled.then(() => {
       ownerKnown = true;
-      return cachedRead(key, load);
+      return cachedRead(key, load, revalidate);
     });
   }
+  if (revalidate) return fetchInto(key, load) as Promise<T>;
   const entry = entries.get(key);
   const age = entry ? Date.now() - entry.at : Infinity;
   if (entry && age < FRESH_MS) return Promise.resolve(entry.value as T);
