@@ -119,6 +119,7 @@ test.describe("vendor onboarding", () => {
     await page.getByRole("button", { name: "Continue" }).click();
 
     await expect(page.getByRole("heading", { name: "How clients pay you" })).toBeVisible();
+    await expect(page.getByText("Welcome back.")).toHaveCount(0);
     expect(api.requestsTo("PATCH", "/auth/profile")[0].body).toMatchObject({ location: "Edison, NJ" });
     expect(api.requestsTo("PATCH", "/vendors/me")[0].body).toMatchObject({
       travel_radius_miles: 80,
@@ -144,5 +145,15 @@ test("coming back after step 3 carries on at the package, and says so", async ({
   await page.goto("vendor-onboarding/");
 
   await expect(page.getByRole("heading", { name: "List your first package" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Welcome back.");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText("Welcome back.")).toHaveCount(0);
+  const form = page.locator("form").filter({ has: page.getByLabel("Package name") });
+  await form.getByRole("button", { name: "Add package" }).click();
+  const summary = page.getByRole("alert").filter({ hasText: "Check these package details" });
+  await expect(summary).toContainText("Give the package a name.");
+  await expect(summary).toContainText("Choose how this package is priced.");
+  await expect(page.getByLabel("Package name")).toBeFocused();
+  await page.reload();
   await expect(page.getByRole("status")).toContainText("Welcome back.");
 });

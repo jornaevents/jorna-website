@@ -9,7 +9,7 @@
 // hairline edge and soft shadow.
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useOverlay } from "@jorna/shared/components/useOverlay";
 import { toneStyle, type Tone } from "@jorna/shared/components/ui";
 import { Icon, type IconName } from "@/components/vendor/Icon";
@@ -132,8 +132,32 @@ export function FilterTabs<T extends string>({
   /** Names the group for screen readers ("Booking stage"). */
   label: string;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const rail = strip.current;
+    if (!rail) return;
+    function measure() {
+      if (!rail) return;
+      const left = rail.scrollLeft > 1;
+      const right = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1;
+      setEdges((previous) => previous.left === left && previous.right === right ? previous : { left, right });
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(rail);
+    for (const tab of rail.children) observer.observe(tab);
+    rail.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener("scroll", measure);
+    };
+  }, [options.length]);
+
   return (
-    <div role="tablist" aria-label={label} className="flex max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-panel p-[3px]">
+    <div className="relative min-w-0 max-w-full">
+      <div ref={strip} role="tablist" aria-label={label} className="flex min-w-0 gap-0.5 overflow-x-auto rounded-[9px] bg-panel p-[3px] [scrollbar-width:thin]">
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -143,7 +167,7 @@ export function FilterTabs<T extends string>({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(o.value)}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
+            className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
               selected ? "bg-card text-ink shadow-[0_2px_7px_rgba(45,40,35,0.07)] ring-1 ring-card-edge" : "text-ink-faint hover:text-ink-soft"
             }`}
           >
@@ -156,6 +180,21 @@ export function FilterTabs<T extends string>({
           </button>
         );
       })}
+      </div>
+      {(["left", "right"] as const).map((side) => edges[side] ? (
+        <button
+          key={side}
+          type="button"
+          aria-label={`Scroll ${label} tabs ${side}`}
+          className={`absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full border border-card-edge bg-card text-ink-soft shadow-sm ${side === "left" ? "left-0" : "right-0"}`}
+          onClick={() => {
+            const rail = strip.current;
+            if (rail) rail.scrollBy({ left: rail.clientWidth * (side === "left" ? -0.75 : 0.75) });
+          }}
+        >
+          <Icon name="chevron" size={12} className={side === "left" ? "rotate-180" : ""} />
+        </button>
+      ) : null)}
     </div>
   );
 }

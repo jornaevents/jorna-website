@@ -27,6 +27,19 @@ afterEach(() => {
 });
 
 describe("cachedRead", () => {
+  it("revalidates a fresh entry, deduplicates concurrent reads and keeps the last good value on failure", async () => {
+    const { cachedRead } = await fresh();
+    await cachedRead("pipeline", () => Promise.resolve("old"));
+    const load = vi.fn(() => Promise.resolve("updated"));
+    expect(await Promise.all([
+      cachedRead("pipeline", load, true),
+      cachedRead("pipeline", load, true),
+    ])).toEqual(["updated", "updated"]);
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(cachedRead("pipeline", () => Promise.reject(new Error("offline")), true)).rejects.toThrow("offline");
+    await expect(cachedRead("pipeline", () => Promise.resolve("unexpected"))).resolves.toBe("updated");
+  });
+
   it("doesn't ask again while an answer is fresh", async () => {
     const { cachedRead, FRESH_MS } = await fresh();
     const load = counter();

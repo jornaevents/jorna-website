@@ -102,6 +102,7 @@ export function ConversationThread({
   currentUserId,
   conversation,
   offerLink,
+  inquiryLeadHref,
   onLive,
   placeholder = "Message…",
   className = "",
@@ -110,6 +111,7 @@ export function ConversationThread({
   currentUserId: string;
   conversation: ConversationSummary | null;
   offerLink: OfferLink;
+  inquiryLeadHref?: (leadId: string) => string | undefined;
   onLive?: (live: boolean) => void;
   placeholder?: string;
   className?: string;
@@ -277,7 +279,7 @@ export function ConversationThread({
                       sent={conversation?.has_inquiry === true}
                     />
                   ) : m.meta?.inquiry?.lead_id ? (
-                    <InquiryCard inquiry={m.meta.inquiry} mine={mine} leadHref={`/leads?open=${encodeURIComponent(`lead:${m.meta.inquiry.lead_id}`)}`} />
+                    <InquiryCard inquiry={m.meta.inquiry} mine={mine} leadHref={inquiryLeadHref?.(m.meta.inquiry.lead_id)} />
                   ) : (
                     <div
                       className={`max-w-[80%] break-words rounded-2xl px-3.5 py-2 text-sm ${
@@ -344,13 +346,13 @@ export function ConversationThread({
           }}
           rows={1}
           placeholder={placeholder}
-          className="max-h-32 flex-1 resize-none rounded-2xl border border-card-edge bg-ground-2 px-4 py-2.5 text-ink outline-none focus:border-gold"
+          className="max-h-32 min-w-0 flex-1 resize-none rounded-2xl border border-card-edge bg-ground-2 px-4 py-2.5 text-ink outline-none focus:border-gold"
         />
         <button
           type="submit"
           aria-label="Send"
           disabled={sending || !draft.trim()}
-          className="rounded-full bg-maroon px-5 py-2.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50 dark:bg-gold dark:text-[#2A0C19]"
+          className="shrink-0 rounded-full bg-maroon px-5 py-2.5 font-semibold text-white transition hover:brightness-110 disabled:opacity-50 dark:bg-gold dark:text-[#2A0C19]"
         >
           Send
         </button>

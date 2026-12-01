@@ -79,6 +79,28 @@ function parsePrice(raw: string): number {
   return cleaned && /^\d*\.?\d+$/.test(cleaned) ? Number(cleaned) : NaN;
 }
 
+function packageErrors(form: FormState, isVenue: boolean) {
+  const errors: { field: string; message: string }[] = [];
+  const add = (field: string, message: string) => errors.push({ field, message });
+  if (!form.name.trim()) add("name", "Give the package a name.");
+  if (!form.price_unit) add("unit", "Choose how this package is priced.");
+  else if (!(parsePrice(form.price) > 0)) add("price", "Enter a price above $0, like 1500 or 1,500.75.");
+  if (!form.service_key) add("service", "Choose what this package is.");
+  form.add_ons.forEach((item, index) => {
+    if (!item.name.trim() && !item.price.trim()) return;
+    if (!item.name.trim()) add(`addon-name-${index}`, `Add-on ${index + 1} needs a name.`);
+    if (!(parsePrice(item.price) > 0)) add(`addon-price-${index}`, `Add-on ${index + 1} needs a price above $0.`);
+  });
+  if (isVenue && !isCompleteLocation(form.location)) add("address", "A venue needs its full address: street, city, state and ZIP.");
+  if (isVenue && (form.venue_latitude == null || form.venue_longitude == null)) {
+    add("coordinates", "A venue needs its map coordinates for vendor check-in.");
+  }
+  if (form.deposit_percent && !(Number(form.deposit_percent) >= 0 && Number(form.deposit_percent) <= 100)) {
+    add("deposit", "A deposit is between 0% and 100%.");
+  }
+  return errors;
+}
+
 export function ServicesManager({
   vendor,
   categories,
@@ -108,6 +130,7 @@ export function ServicesManager({
   const [services, setServices] = useState<ServiceItem[]>(initial);
   const taxonomy = useTaxonomy();
   const [error, setError] = useState<string | null>(null);
+  const [showValidation, setShowValidation] = useState(false);
   const [locating, setLocating] = useState(false);
   /** The address as the Census matched it, shown back after a successful pin. */
   const [matched, setMatched] = useState<string | null>(null);
@@ -195,6 +218,7 @@ export function ServicesManager({
   const isVenue = form.service_key ? form.service_key === "venue" : form.category === "venue";
 
   function startNew() {
+    setShowValidation(false);
     // Default to what this vendor does, so most services need no category fiddling.
     setForm({ ...blank, service_key: vendor.specialties?.[0] ?? "" });
     setNewPhotos([]);
@@ -215,6 +239,7 @@ export function ServicesManager({
   }));
 
   function startEdit(s: ServiceItem) {
+    setShowValidation(false);
     const f = formFrom(s);
     setForm(f);
     setNewPhotos([]);
@@ -230,6 +255,7 @@ export function ServicesManager({
   /** A new package pre-filled from an existing one — everything but the
    *  media, which belongs to the original. */
   function duplicate(s: ServiceItem) {
+    setShowValidation(false);
     const f = formFrom(s);
     setForm({
       ...f,
@@ -299,47 +325,28 @@ export function ServicesManager({
     );
   }
 
-  async function save(e: React.FormEvent) {
+  const validationErrors = showValidation ? packageErrors(form, isVenue) : [];
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // Said here rather than left to the browser's required-field bubble,
-    // which showed nothing on an empty Add package (#163).
-    if (!form.name.trim()) {
-      setError("Give the package a name.");
-      return;
-    }
-    if (!form.service_key) {
-      setError("Choose what this package is.");
-      return;
-    }
-    if (!form.price_unit) {
-      setError("Choose how this package is priced.");
+    const errors = packageErrors(form, isVenue);
+    setShowValidation(true);
+    if (errors.length) {
+      setError(null);
+      const field = e.currentTarget.querySelector<HTMLElement>(`[data-package-field="${errors[0].field}"]`);
+      if (field instanceof HTMLDetailsElement) field.open = true;
+      const control = field?.matches("input") ? field : field?.querySelector<HTMLElement>("input, select, button");
+      if (errors[0].field === "deposit" && control?.getAttribute("aria-expanded") === "false") {
+        control.click();
+        requestAnimationFrame(() => field?.querySelector<HTMLInputElement>("input")?.focus());
+      } else {
+        control?.focus();
+      }
       return;
     }
     const price = parsePrice(form.price);
-    if (!form.price.trim() || !(price > 0)) {
-      setError("Enter a price above $0, like 1500 or 1,500.75.");
-      return;
-    }
     const addOns = form.add_ons.filter((a) => a.name.trim() || a.price.trim());
-    if (addOns.some((a) => !a.name.trim() || !(parsePrice(a.price) > 0))) {
-      setError("Each add-on needs a name and a price greater than $0.");
-      return;
-    }
     const deposit = form.deposit_percent ? Number(form.deposit_percent) : null;
-    if (deposit != null && !(deposit >= 0 && deposit <= 100)) {
-      setError("A deposit is between 0% and 100%.");
-      return;
-    }
-    if (isVenue && !isCompleteLocation(form.location)) {
-      setError("A venue needs its full address — street, city, state and ZIP.");
-      return;
-    }
-    if (isVenue && (form.venue_latitude == null || form.venue_longitude == null)) {
-      setError(
-        "A venue needs its map coordinates — that's what vendor check-in is measured against.",
-      );
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -606,7 +613,16 @@ export function ServicesManager({
             </h3>
           )}
           <form onSubmit={save} noValidate className="mt-4 grid gap-4">
+            {validationErrors.length ? (
+              <div role="alert" className="rounded-lg bg-maroon/10 px-3 py-2 text-sm text-maroon dark:text-gold">
+                <p className="font-semibold">Check these package details</p>
+                <ul className="ml-4 list-disc">
+                  {validationErrors.map(({ field, message }) => <li key={field}>{message}</li>)}
+                </ul>
+              </div>
+            ) : null}
             <Field
+              data-package-field="name"
               label="Package name"
               placeholder="Full-Day Wedding Coverage"
               required
@@ -616,7 +632,7 @@ export function ServicesManager({
 
             <div>
               <p className="mb-1.5 text-sm font-medium text-ink-soft">How is it priced?</p>
-              <div role="radiogroup" aria-label="How is it priced?" className="flex flex-wrap gap-2">
+              <div data-package-field="unit" role="radiogroup" aria-label="How is it priced?" className="flex flex-wrap gap-2">
                 {PRICE_UNITS.map((u) => (
                   <Chip
                     key={u.value}
@@ -632,6 +648,7 @@ export function ServicesManager({
             {form.price_unit ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field
+                  data-package-field="price"
                   label={form.price_unit === "event" ? "Price" : `Price ${unitNoun}`}
                   type="text"
                   inputMode="decimal"
@@ -651,15 +668,17 @@ export function ServicesManager({
               </div>
             ) : null}
 
-            <PackageServiceField
-              taxonomy={taxonomy}
-              specialties={vendor.specialties ?? []}
-              value={form.service_key}
-              onChange={(key) =>
-                // Another service's details don't apply to this one.
-                setForm({ ...form, service_key: key, attributes: key === form.service_key ? form.attributes : {} })
-              }
-            />
+            <div data-package-field="service">
+              <PackageServiceField
+                taxonomy={taxonomy}
+                specialties={vendor.specialties ?? []}
+                value={form.service_key}
+                onChange={(key) =>
+                  // Another service's details don't apply to this one.
+                  setForm({ ...form, service_key: key, attributes: key === form.service_key ? form.attributes : {} })
+                }
+              />
+            </div>
 
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-ink-soft">
@@ -887,7 +906,9 @@ export function ServicesManager({
               </span>
             </label>
 
-            <PackageTermsFields key={editing ?? "none"} form={form} setForm={setForm} vendor={vendor} initiallyOpen={showTerms} />
+            <div data-package-field="deposit">
+              <PackageTermsFields key={editing ?? "none"} form={form} setForm={setForm} vendor={vendor} initiallyOpen={showTerms} />
+            </div>
 
             <div>
               <p className="mb-1.5 text-sm font-medium text-ink-soft">Who can see it</p>

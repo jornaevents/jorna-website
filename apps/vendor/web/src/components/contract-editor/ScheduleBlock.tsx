@@ -13,6 +13,10 @@ import type { DueType } from "@/lib/types";
 import { inputClass, smallButton, todayIso } from "./shared";
 import { DateField } from "@jorna/shared/components/DateField";
 
+function manual(schedule: InstallmentDraft[]) {
+  return schedule.map((row) => ({ ...row, weight: undefined }));
+}
+
 /** How it's paid: a preset to start from, then each payment's amount and
  *  when it's due, checked against the total. */
 export function ScheduleBlock({
@@ -23,14 +27,14 @@ export function ScheduleBlock({
 }: {
   draft: Draft;
   total: number;
-  /** An edit to the plan itself — it stops following the total from here. */
   setPlan: (schedule: InstallmentDraft[]) => void;
   onPreset: (preset: SchedulePreset) => void;
 }) {
   const scheduled = scheduledCents(draft);
 
   function updateInstallment(key: string, patch: Partial<InstallmentDraft>) {
-    setPlan(draft.schedule.map((i) => (i.key === key ? { ...i, ...patch } : i)));
+    const schedule = draft.schedule.map((i) => (i.key === key ? { ...i, ...patch } : i));
+    setPlan("amount" in patch ? manual(schedule) : schedule);
   }
 
   return (
@@ -113,7 +117,7 @@ export function ScheduleBlock({
               <button
                 type="button"
                 aria-label={`Remove ${i.label || "payment"}`}
-                onClick={() => setPlan(draft.schedule.filter((x) => x.key !== i.key))}
+                onClick={() => setPlan(manual(draft.schedule.filter((x) => x.key !== i.key)))}
                 className="justify-self-end pb-2 text-xs text-ink-faint hover:text-maroon"
               >
                 Remove
@@ -129,20 +133,20 @@ export function ScheduleBlock({
           type="button"
           className={smallButton}
           onClick={() =>
-            setPlan([
+            setPlan(manual([
               ...draft.schedule,
               { key: newKey(), label: "", amount: "", dueType: "before_event", dueDate: "", dueDays: "30" },
-            ])
+            ]))
           }
         >
           + Add a payment
         </button>
         <span className={scheduled === total ? "text-ink-soft" : "text-maroon dark:text-gold"}>
           Scheduled {money(scheduled)} of {money(total)}
-          {scheduled !== total && draft.schedule.length ? (
+          {scheduled !== total && draft.schedule.length && Number(balanceLastPayment(draft).at(-1)?.amount) > 0 ? (
             <button
               type="button"
-              onClick={() => setPlan(balanceLastPayment(draft))}
+              onClick={() => setPlan(manual(balanceLastPayment(draft)))}
               className="ml-2 font-semibold text-gold underline-offset-4 hover:underline"
             >
               Put the difference on the last payment

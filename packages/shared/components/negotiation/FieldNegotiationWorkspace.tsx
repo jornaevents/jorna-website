@@ -338,6 +338,12 @@ export function FieldNegotiationWorkspace({
   const [busy, setBusy] = useState<"send" | "draft" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The round these answers were written against. A refresh (the page
+  // regaining focus) can bring a newer one in while answers are typed; they
+  // stay, but Send waits until the newer round has been looked at — sending
+  // them as-is against the new round would skip the server's stale check.
+  const [seenRound, setSeenRound] = useState(state.round);
+  const roundMoved = state.round !== seenRound;
 
   const waiting = waitingOn(state.fields, side);
   const theirs = state.fields.filter((f) => f.proposed_by && f.proposed_by !== side && f.state !== "settled" && f.state !== "agreed");
@@ -490,6 +496,17 @@ export function FieldNegotiationWorkspace({
           ) : null}
         </div>
       </header>
+
+      {roundMoved ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-gold/15 px-5 py-2 text-sm text-ink">
+          <span>
+            {otherName} sent changes since you started. Your answers are kept: check them against round {state.round} before you send.
+          </span>
+          <Button type="button" size="md" variant="ghost" onClick={() => setSeenRound(state.round)}>
+            I&apos;ve checked
+          </Button>
+        </div>
+      ) : null}
 
       {state.nudge ? (
         <p role="note" className="border-b border-line-soft bg-gold/10 px-5 py-2 text-sm text-ink-soft">
@@ -790,7 +807,7 @@ export function FieldNegotiationWorkspace({
                 <Button
                   type="button"
                   className="flex-1"
-                  disabled={busy !== null || unanswered.length > 0 || list.length === 0 || problems.length > 0 || total <= 0}
+                  disabled={busy !== null || roundMoved || unanswered.length > 0 || list.length === 0 || problems.length > 0 || total <= 0}
                   onClick={send}
                 >
                   {busy === "send" ? "Sending…" : sendLabel(list)}

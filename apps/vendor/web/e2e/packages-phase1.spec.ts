@@ -53,7 +53,14 @@ test.describe("packages — Phase 1", () => {
 
     // The page header's "Add package" opens the form.
     await page.getByRole("button", { name: "Add package" }).first().click();
-    await page.getByLabel("Package name").fill("Sangeet DJ set");
+    const name = page.getByLabel("Package name");
+    await page.locator("form").getByRole("button", { name: "Add package" }).click();
+    const summary = page.getByRole("alert").filter({ hasText: "Check these package details" });
+    await expect(summary).toContainText("Give the package a name.");
+    await expect(summary).toContainText("Choose how this package is priced.");
+    await expect(name).toBeFocused();
+    await name.fill("Sangeet DJ set");
+    await expect(summary.getByText("Give the package a name.")).toHaveCount(0);
 
     // No pricing chosen yet → no price field, and saving says why.
     await expect(page.getByLabel("Price", { exact: true })).toHaveCount(0);

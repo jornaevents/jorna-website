@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 import { supabase, takeOAuthNext, takeOAuthRole, takeOAuthTerms } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { googleLookup, googleRegister, type GoogleLookupResponse } from "@/lib/jorna";
-import { defaultLanding, goTo } from "@/lib/role";
+import { signInLanding, goTo } from "@/lib/role";
 import { VendorShellSkeleton } from "@/components/VendorSidebar";
 import { primaryButton, secondaryButton } from "@/components/entry/ui";
 import { ApiError } from "@jorna/shared/lib/api";
@@ -63,7 +63,7 @@ export default function AuthCallbackPage() {
   const ran = useRef(false);
 
   /** Take the Jorna session a Google call returned and go where it belongs. */
-  async function finish(res: GoogleLookupResponse, next: string | null, toOnboarding: boolean) {
+  async function finish(res: GoogleLookupResponse, next: string | null, toOnboarding: boolean, role?: string) {
     if (!res.access_token || !res.refresh_token) {
       // No session came back, which shouldn't happen — fall back to the form.
       router.replace(next ? `/login?google=1&next=${encodeURIComponent(next)}` : "/login?google=1");
@@ -83,7 +83,7 @@ export default function AuthCallbackPage() {
     // where it was headed, else by account (defaultLanding: a vendor's
     // dashboard, onboarding for one not set up yet, or a client's home in
     // the client app — goTo).
-    const landing = toOnboarding ? "/vendor-onboarding" : (next ?? (await within(defaultLanding(me))));
+    const landing = toOnboarding ? "/vendor-onboarding" : await within(Promise.resolve(signInLanding(me, next, role)));
     goTo(router, landing, true);
   }
 
@@ -120,7 +120,7 @@ export default function AuthCallbackPage() {
         if (role === "vendor") {
           // Started from the vendor side: a new account is a vendor's.
           const res = await within(googleRegister(session.access_token, acceptTerms, "vendor"));
-          await finish(res, next, true);
+          await finish(res, next, res.is_new_user, "vendor");
           return;
         }
 

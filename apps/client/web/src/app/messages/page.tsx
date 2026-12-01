@@ -216,9 +216,9 @@ export default function MessagesPage() {
           </div>
         </div>
       ) : (
-        <div className="mt-6 grid gap-6">
+        <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           {byEvent(conversations.filter((c) => matches(c, filter)), bundles).map((group) => (
-            <section key={group.name || "all"} aria-label={group.name || "Conversations"} className="grid gap-2">
+            <section key={group.name || "all"} aria-label={group.name || "Conversations"} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
               {group.name ? (
                 <h2 className="text-[0.72rem] font-bold uppercase tracking-[0.1em] text-ink-faint">{group.name}</h2>
               ) : null}
@@ -236,7 +236,7 @@ export default function MessagesPage() {
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="truncate font-semibold text-ink">{title(c)}</p>
                         {label ? (

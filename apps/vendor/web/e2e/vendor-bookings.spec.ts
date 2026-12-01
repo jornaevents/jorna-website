@@ -152,3 +152,16 @@ test.describe("vendor bookings (/my-bookings)", () => {
     expect(api.requestsTo("PUT", "/bookings/conf/status")[0].body).toMatchObject({ status: "rejected", note: "Family emergency" });
   });
 });
+
+
+test("the last booking filter is reachable on a narrow screen", async ({ page, api }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await loginAs(page, api);
+  mockBookings(api);
+  await page.goto("my-bookings/");
+  const last = page.getByRole("tablist", { name: "Bookings" }).getByRole("tab").last();
+  await last.focus();
+  await last.press("Enter");
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
