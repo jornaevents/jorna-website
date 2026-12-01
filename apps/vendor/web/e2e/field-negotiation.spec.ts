@@ -226,6 +226,11 @@ test.describe("field-by-field negotiation", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect.poll(() => api.requestsTo("GET", "/guest-bookings/tok-1/negotiation").length).toBeGreaterThanOrEqual(2);
     await expect(input).toHaveValue("245");
+    // A newer round came in: answers stay, but Send waits until it's checked.
+    await expect(page.getByText(/sent changes since you started/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send 1 change" })).toBeDisabled();
+    await page.getByRole("button", { name: "I've checked" }).click();
+    await expect(page.getByText(/sent changes since you started/)).toHaveCount(0);
     await page.getByRole("button", { name: "Send 1 change" }).click();
     const [request] = api.requestsTo("POST", "/guest-bookings/tok-1/negotiation/send");
     expect(request.body).toMatchObject({ base_round: 4 });
