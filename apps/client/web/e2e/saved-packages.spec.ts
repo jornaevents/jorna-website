@@ -38,7 +38,9 @@ test("a heart saves that package, not every card from the vendor", async ({ page
   );
   await page.goto("marketplace/");
 
-  await expect(page.getByText("Select packages to compare")).toBeVisible();
+  // Nothing saved yet: no compare bar.
+  await expect(page.getByRole("button", { name: "Save Plated dinner" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next · Compare" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save Plated dinner" }).click();
   await expect(page.getByRole("button", { name: "Remove Plated dinner" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Save Buffet" })).toHaveAttribute("aria-pressed", "false");
@@ -73,7 +75,7 @@ test("Clear empties the selection in one go", async ({ page, api }) => {
 
   await expect(page.getByText("2 packages selected")).toBeVisible();
   await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(page.getByText("Select packages to compare")).toBeVisible();
+  await expect(page.getByText(/packages? selected/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save Plated dinner" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
   expect(api.requestsTo("DELETE", "/saved-packages/s1")).toHaveLength(1);
