@@ -16,7 +16,7 @@
 
 import { AddressStringFields } from "../AddressFields";
 import { locationProblem } from "../../lib/address";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api";
 import {
   declineGuestBooking,
@@ -209,7 +209,7 @@ function shortDate(iso: string): string {
 
 /** Where a field-by-field negotiation stands, above the contract, and the
  *  way into the workspace (backend DECISIONS #26). */
-function FieldStatus({ state, vendorName, onOpen }: { state: FieldNegotiationState; vendorName: string; onOpen: () => void }) {
+function FieldStatus({ state, vendorName, missingDetails, onOpen }: { state: FieldNegotiationState; vendorName: string; missingDetails: boolean; onOpen: () => void }) {
   const mine = state.turn === "client";
   const waitingOnMe = state.fields.filter((f) => f.state === "waiting_client").length;
   const asks = state.fields.filter((f) => f.state === "waiting_vendor");
@@ -226,7 +226,9 @@ function FieldStatus({ state, vendorName, onOpen }: { state: FieldNegotiationSta
           ? `${vendorName} answered your changes. ${waitingOnMe === 1 ? "One needs" : `${waitingOnMe} need`} your answer before you sign.`
           : waitingOnThem
             ? `You asked for ${waitingOnThem === 1 ? "a change" : `${waitingOnThem} changes`}. You can sign once ${vendorName} answers — we'll email you when they do.`
-            : state.round <= 1
+            : missingDetails
+              ? "The changes are settled. Complete the remaining contract details before signing."
+              : state.round <= 1
               ? "Read the contract below. Sign it, or ask for a change."
               : "Everything in the contract below is agreed. Read it over and sign, or ask for a change."}
       </p>
@@ -415,16 +417,18 @@ export function ContractLink({
   const [signAsIs, setSignAsIs] = useState(false);
   // The emailed code + consent box (backend DECISIONS #27); null until both are in.
   const [proof, setProof] = useState<SigningProof | null>(null);
+  const refreshVersion = useRef(0);
 
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
+    const version = refreshVersion.current;
     // An older backend has no proposals; the page reads fine without them.
     getGuestProposals(token)
-      .then((h) => !cancelled && setHistory(h))
+      .then((h) => !cancelled && refreshVersion.current === version && setHistory(h))
       .catch(() => undefined);
     getGuestNegotiation(token)
-      .then((f) => !cancelled && setFields(f))
+      .then((f) => !cancelled && refreshVersion.current === version && setFields(f))
       .catch(() => undefined);
     getGuestBooking(token, preview)
       .then((b) => {
@@ -628,6 +632,37 @@ export function ContractLink({
       setPaymentBusy(null);
     }
   }
+
+  useEffect(() => {
+    if (!token || loading || preview || busy || paymentBusy) return;
+    let active = true;
+    let pending = false;
+    async function refresh() {
+      if (pending) return;
+      pending = true;
+      const version = ++refreshVersion.current;
+      try {
+        const [latest, proposals, negotiation] = await Promise.all([
+          getGuestBooking(token, preview),
+          getGuestProposals(token).catch(() => undefined),
+          getGuestNegotiation(token).catch(() => undefined),
+        ]);
+        if (!active || version !== refreshVersion.current) return;
+        setBooking(latest);
+        if (proposals) setHistory(proposals);
+        if (negotiation) setFields(negotiation);
+      } catch {
+        // Keep the last known contract through a temporary connection error.
+      } finally {
+        pending = false;
+      }
+    }
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [token, loading, preview, busy, paymentBusy]);
 
   if (!token) {
     return (
@@ -960,7 +995,6 @@ export function ContractLink({
       {proposing && fields ? (
         <div className="fixed inset-0 z-40 flex flex-col bg-ground">
           <FieldNegotiationWorkspace
-            key={fields.round}
             state={fields}
             title={booking.document_title || `${booking.service_name ?? "Services"} agreement`}
             vendorName={vendorName}
@@ -979,7 +1013,10 @@ export function ContractLink({
               // The workspace starts from fields.draft each time it opens, so
               // without this a closed and reopened one showed the draft from
               // page load — the save looked lost.
-              getGuestNegotiation(token).then(setFields).catch(() => undefined);
+              const version = ++refreshVersion.current;
+              getGuestNegotiation(token)
+                .then((latest) => refreshVersion.current === version && setFields(latest))
+                .catch(() => undefined);
             }}
             onSend={async (answers, message) => {
               let next: FieldNegotiationState;
@@ -989,14 +1026,17 @@ export function ContractLink({
                 endedWhileOpen(err);
                 throw err;
               }
+              const version = ++refreshVersion.current;
               setFields(next);
               setProposing(false);
               setProposalNotice(
-                next.can_sign
-                  ? "Everything's agreed. You can sign it now."
+                next.waiting_count === 0
+                  ? "Your answers were sent. Review the updated contract."
                   : `Sent to ${vendorName}. It's their turn — we'll email you when they answer.`,
               );
-              getGuestBooking(token, true).then(setBooking).catch(() => undefined);
+              getGuestBooking(token, true)
+                .then((latest) => refreshVersion.current === version && setBooking(latest))
+                .catch(() => undefined);
               goTo("review");
             }}
           />
@@ -1118,7 +1158,7 @@ export function ContractLink({
               {proposalNotice}
             </p>
           ) : null}
-          {fields ? <FieldStatus state={fields} vendorName={vendorName} onOpen={askForChanges} /> : null}
+          {fields ? <FieldStatus state={fields} vendorName={vendorName} missingDetails={needsPrice || needsVenue} onOpen={askForChanges} /> : null}
           {history && !fields ? (
             <ProposalStatus
               booking={booking}

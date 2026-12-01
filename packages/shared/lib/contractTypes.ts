@@ -41,6 +41,7 @@ export interface Installment {
   due_type: DueType;
   due_date: string | null;
   due_days: number | null;
+  draft_weight?: number;
   /** The calendar date it's due — null for "on signing" until signed. */
   due_on: string | null;
   marked_paid_at: string | null;
@@ -93,6 +94,7 @@ export interface LineItemInput {
 
 export interface InstallmentInput {
   id?: string;
+  draft_weight?: number;
   label: string;
   amount_cents: number;
   due_type: DueType;

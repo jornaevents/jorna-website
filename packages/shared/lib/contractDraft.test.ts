@@ -22,6 +22,7 @@ import {
   layoutOf,
   moveBlock,
   presetSchedule,
+  resizeSchedule,
   problems,
   scheduledCents,
   toCents,
@@ -76,6 +77,33 @@ describe("totals", () => {
 });
 
 describe("schedule presets", () => {
+  it("restores preset weights from the API and recalculates without rounding drift", () => {
+    const d = ready();
+    d.schedule = presetSchedule("three", 101);
+    const doc = toDocument(d);
+    const restored = fromContract({
+      ...doc, location: "", line_items: [], amount_cents: 101, deposit_percent: null, contract_terms: null,
+      payment_schedule: doc.payment_schedule.map((row, index) => ({
+        ...row, id: String(index), due_date: row.due_date ?? null, due_days: row.due_days ?? null,
+      })),
+    });
+    const schedule = resizeSchedule(resizeSchedule(restored.schedule, 1001), 1000);
+    expect(schedule.map((row) => toCents(row.amount))).toEqual([333, 333, 334]);
+    expect(schedule.map((row) => row.dueDays)).toEqual(restored.schedule.map((row) => row.dueDays));
+    const manual = restored.schedule.map((row) => ({ ...row, weight: undefined }));
+    expect(resizeSchedule(manual, 2000)).toBe(manual);
+  });
+  it("keeps the deposit share as quantities change on different lines", () => {
+    const original = ready();
+    const schedule = presetSchedule("deposit_balance", totalCents(original), 25, 21);
+    const [pack, extra] = original.lines;
+    const firstTotal = totalCents({ ...original, lines: [{ ...pack, quantity: "2" }, extra] });
+    const secondTotal = totalCents({ ...original, lines: [{ ...pack, quantity: "2" }, { ...extra, quantity: "3" }] });
+    const resized = resizeSchedule(resizeSchedule(schedule, firstTotal), secondTotal);
+    expect(resized.map((row) => toCents(row.amount))).toEqual([71_250, 213_750]);
+    expect(resized[1].dueDays).toBe("21");
+  });
+
   it("always add up exactly, remainder on the last payment", () => {
     for (const total of [100_001, 99_999, 140_000, 1]) {
       for (const preset of ["full", "deposit_balance", "three"] as const) {
