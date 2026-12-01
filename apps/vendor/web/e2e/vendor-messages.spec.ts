@@ -281,7 +281,7 @@ test.describe("vendor messages labels and tabs", () => {
     const pipeline = (leadStage: "inquiry" | "negotiation") => ({
       items: [
         item({ id: "lead:l1", source: "lead", lead_id: "l1", conversation_id: "c-lead", stage: leadStage }),
-        item({ id: "booking:bk-n", source: "contract", booking_id: "bk-n", conversation_id: "c-nego", stage: "negotiation", contract_status: "sent", service_name: "Mehndi Deluxe" }),
+        item({ id: "booking:bk-n", source: "contract", booking_id: "bk-n", conversation_id: "c-nego", stage: "negotiation", contract_status: "sent", attention: "needs_you", attention_reason: "changes_proposed", service_name: "Mehndi Deluxe" }),
         item({ id: "booking:bk-x", booking_id: "bk-x", conversation_id: "c-closed", archived: true, outcome: "declined" }),
         item({ id: "booking:bk-q", booking_id: "bk-q", conversation_id: "c-somewhere-else", service_name: "Bridal Party Add-on" }),
       ],
@@ -391,6 +391,7 @@ test.describe("vendor messages labels and tabs", () => {
 
     const details = page.getByRole("complementary", { name: "Details" });
     await expect(details.getByText("Negotiation", { exact: true })).toBeVisible();
+    await expect(details.getByRole("link", { name: "Review changes" })).toHaveAttribute("href", /\/leads\/?\?negotiate=bk-n$/);
     // A contract already open with this client: View contract, not a new one.
     await expect(details.getByRole("link", { name: "View contract" })).toHaveAttribute("href", /contracts\/view\/?\?id=bk-n/);
     await expect(details.getByRole("link", { name: "Send contract" })).toHaveCount(0);

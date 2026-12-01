@@ -47,7 +47,7 @@ function ContractAction({ c, token, bookingId }: { c: Contract; token: string; b
     return (
       <div className="flex flex-wrap gap-2">
         <Link href={contractSignUrl(token)} className={`${button} bg-maroon text-ground hover:brightness-110`}>
-          {blockers.includes("location") ? "Add the location" : "Review & sign"}
+          {blockers.includes("location") ? "Add the location" : c.negotiation?.waiting_client ? "Review changes" : "Review & sign"}
         </Link>
         <Link href={contractProposeUrl(token)} className={`${button} border border-card-edge text-ink hover:border-gold`}>
           Propose changes
@@ -55,7 +55,7 @@ function ContractAction({ c, token, bookingId }: { c: Contract; token: string; b
       </div>
     );
   }
-  if (c.client_signed_at && !c.signed_at) {
+  if (c.contract_status === "awaiting_vendor") {
     return <p className="text-sm text-ink-soft">You signed. It&apos;s booked once {vendor} signs too.</p>;
   }
   return (
@@ -65,7 +65,7 @@ function ContractAction({ c, token, bookingId }: { c: Contract; token: string; b
   );
 }
 
-export function ChatSidebar({ vendorId, bookingId }: { vendorId: string; bookingId: string | null }) {
+export function ChatSidebar({ vendorId, bookingId, lastStep }: { vendorId: string; bookingId: string | null; lastStep: string | null }) {
   const [vendor, setVendor] = useState<{ id: string; detail: VendorDetail } | null>(null);
   const [contract, setContract] = useState<{ bookingId: string; token: string; c: Contract } | null>(null);
 
@@ -89,7 +89,7 @@ export function ChatSidebar({ vendorId, bookingId }: { vendorId: string; booking
     return () => {
       cancelled = true;
     };
-  }, [bookingId]);
+  }, [bookingId, lastStep]);
 
   const v = vendor?.id === vendorId ? vendor.detail : null;
   const current = bookingId && contract?.bookingId === bookingId ? contract : null;
@@ -127,6 +127,11 @@ export function ChatSidebar({ vendorId, bookingId }: { vendorId: string; booking
             return (
               <>
                 <p className="text-sm font-semibold text-ink">{current.c.service_name || "Your booking"}</p>
+                {current.c.payment_method ? (
+                  <p className="text-sm text-ink-soft">
+                    Payment method: {current.c.payment_method === "stripe" ? "Card through Jorna" : "Pay vendor directly"}
+                  </p>
+                ) : null}
                 <p className={`mt-0.5 flex items-center gap-1.5 text-sm font-medium ${s.tone}`}>
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                   {s.text}

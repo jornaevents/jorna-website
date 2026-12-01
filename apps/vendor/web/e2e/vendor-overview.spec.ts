@@ -175,6 +175,19 @@ test.describe("vendor overview (/overview)", () => {
     await expect(page.getByRole("link", { name: /Meera Kapoor/ })).toHaveAttribute("href", /conversation\/?\?id=c1/);
   });
 
+  test("an empty overview has a checklist with setup links", async ({ page, api }) => {
+    await loginAs(page, api);
+    const vendor = mockOverview(api);
+    api.get("/vendors/me/overview", {
+      vendor, bookings: { items: [] }, leads: { items: [] }, conversations: [],
+      pipeline: { items: [], counts: { inquiries: 0, negotiations: 0, needs_you: 0, waiting: 0, archived: 0 } },
+      timings: {},
+    });
+    await page.goto("overview/");
+    await expect(page.getByRole("heading", { name: "Get ready for your first inquiry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Review your public profile and packages" })).toHaveAttribute("href", /\/vendor-profile\/?$/);
+  });
+
   test("the sidebar lights Overview", async ({ page, api }) => {
     await loginAs(page, api, VENDOR_USER);
     mockOverview(api);

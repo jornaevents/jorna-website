@@ -639,6 +639,17 @@ function OverviewInner() {
         action={<NewMenu />}
       />
 
+      {snap.pipeline?.items.length === 0 && !snap.bookings.length && !snap.leads.length && !snap.conversations.length ? (
+        <section aria-labelledby="overview-get-started" className="mb-4 rounded-xl border border-card-edge bg-card p-5">
+          <h2 id="overview-get-started" className="serif text-xl text-ink">Get ready for your first inquiry</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-ink-soft">
+            <li><Link className="underline" href="/vendor-profile">Review your public profile and packages</Link></li>
+            <li>Open the New menu above and choose Share inquiry form to send clients your link.</li>
+            <li><Link className="underline" href="/leads">Check Leads for new inquiries</Link></li>
+          </ol>
+        </section>
+      ) : null}
+
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,0.8fr)_minmax(0,1.05fr)]">
         <NextEventCard upcoming={upcoming} index={index} onStep={step} />
         <LeadsCard {...leads} />

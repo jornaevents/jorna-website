@@ -37,6 +37,14 @@ export async function defaultLanding(user: User, role?: string | null): Promise<
   return clientLanding();
 }
 
+/** Resolve a return destination after the account has loaded. */
+export function signInLanding(user: User, next: string | null, role?: string | null): string | Promise<string> {
+  if (accountSide(user) === "vendor-setup" && next && /^\/client(?:[/?#]|$)/.test(next)) {
+    return "/vendor-onboarding";
+  }
+  return next ?? defaultLanding(user, role);
+}
+
 /** A client's home: their dashboard once they've started planning, else the
  *  Plan wizard. If the lookup fails, the wizard — one tab from the dashboard. */
 export async function clientLanding(): Promise<string> {

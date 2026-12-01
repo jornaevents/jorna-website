@@ -81,6 +81,7 @@ export interface LineDraft {
 
 export interface InstallmentDraft {
   key: string;
+  weight?: number;
   /** The saved payment's id — see LineDraft.id. */
   id?: string;
   label: string;
@@ -266,28 +267,45 @@ export function presetSchedule(
   depositPercent = 50,
   balanceDays = 14,
 ): InstallmentDraft[] {
-  const row = (label: string, cents: number, dueType: DueType, dueDays = ""): InstallmentDraft => ({
+  const row = (label: string, cents: number, weight: number, dueType: DueType, dueDays = ""): InstallmentDraft => ({
     key: newKey(),
     label,
     amount: toDollars(cents),
+    weight,
     dueType,
     dueDate: "",
     dueDays,
   });
-  if (preset === "full") return [row("Payment in full", total, "on_signing")];
+  if (preset === "full") return [row("Payment in full", total, 1, "on_signing")];
   if (preset === "deposit_balance") {
-    const deposit = Math.round((total * depositPercent) / 100);
+    const weight = Math.round(depositPercent * 100);
+    const deposit = Math.round((total * weight) / 10_000);
     return [
-      row("Deposit", deposit, "on_signing"),
-      row("Final balance", total - deposit, "before_event", String(balanceDays)),
+      row("Deposit", deposit, weight, "on_signing"),
+      row("Final balance", total - deposit, 10_000 - weight, "before_event", String(balanceDays)),
     ];
   }
   const first = Math.round(total / 3);
   return [
-    row("Deposit", first, "on_signing"),
-    row("Second payment", first, "before_event", String(Math.max(60, balanceDays + 30))),
-    row("Final balance", total - 2 * first, "before_event", String(balanceDays)),
+    row("Deposit", first, 1, "on_signing"),
+    row("Second payment", first, 1, "before_event", String(Math.max(60, balanceDays + 30))),
+    row("Final balance", total - 2 * first, 1, "before_event", String(balanceDays)),
   ];
+}
+
+/** Resize an automatic schedule from its original weights, preserving due rules. */
+export function resizeSchedule(schedule: InstallmentDraft[], total: number): InstallmentDraft[] {
+  if (!schedule.length || schedule.some((row) => !row.weight)) return schedule;
+  const weight = schedule.reduce((sum, row) => sum + (row.weight ?? 0), 0);
+  const centsTotal = Math.max(0, total);
+  let remaining = centsTotal;
+  return schedule.map((row, index) => {
+    const cents = index === schedule.length - 1
+      ? remaining
+      : Math.min(remaining, Math.round(centsTotal * (row.weight ?? 0) / weight));
+    remaining -= cents;
+    return { ...row, amount: toDollars(cents) };
+  });
 }
 
 /** Days from `today` to `eventDate` (both YYYY-MM-DD), or null if unknown. */
@@ -657,6 +675,7 @@ export function toDocument(draft: Draft) {
   }));
   const schedule: InstallmentInput[] = draft.schedule.map((i) => ({
     ...(i.id ? { id: i.id } : {}),
+    ...(i.weight ? { draft_weight: i.weight } : {}),
     label: i.label.trim(),
     amount_cents: toCents(i.amount),
     due_type: i.dueType,
@@ -740,6 +759,7 @@ export function fromContract(c: ContractTermsSource): Draft {
     ? c.payment_schedule.map((i) => ({
         key: newKey(),
         id: i.id,
+        weight: i.draft_weight,
         label: i.label,
         amount: toDollars(i.amount_cents),
         dueType: i.due_type,
