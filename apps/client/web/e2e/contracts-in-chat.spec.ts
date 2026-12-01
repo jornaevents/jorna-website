@@ -66,6 +66,28 @@ test.describe("contracts in the chat", () => {
     await expect(card).toHaveAttribute("href", /\/contract\/?\?id=b9$/);
   });
 
+  test("a vendor update refreshes the sidebar on the same booking", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/conversations/c1", { ...THREAD, vendor_id: "vendor-1" });
+    api.get("/bookings/b9", { booking_id: "b9", contract_token: "tok-9" });
+    api.get("/guest-bookings/tok-9", { ...CONTRACT, sign_blockers: ["waiting_on_vendor"] });
+    const card = {
+      message_id: "m1", conversation_id: "c1", sender_id: "vendor-user",
+      content: "Contract sent", created_at: now, kind: "contract", meta: { booking_id: "b9" },
+    };
+    api.get("/conversations/c1/messages", { items: [card], total: 1, limit: 100, offset: 0 });
+    await page.goto("conversation/?id=c1");
+    await expect(page.getByText(/they're answering your changes/)).toBeVisible();
+
+    api.get("/guest-bookings/tok-9", { ...CONTRACT, revision: 2, sign_blockers: [], negotiation: { waiting_client: 1 } });
+    api.get("/conversations/c1/messages", {
+      items: [card, { ...card, message_id: "m2", content: "Updated contract", created_at: "2030-01-01T00:00:00Z" }],
+      total: 2, limit: 100, offset: 0,
+    });
+    await expect(page.getByRole("link", { name: "Review changes" })).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText(/they're answering your changes/)).toHaveCount(0);
+  });
+
   test("the card opens the latest version, with Review & sign while it waits on the client", async ({ page, api }) => {
     await loginAs(page, api);
     // Revised since the first card was sent: the booking now points at revision 3.

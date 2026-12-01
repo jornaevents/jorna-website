@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@jorna/shared/lib/api";
-import { defaultLanding, goTo } from "@/lib/role";
+import { signInLanding, goTo } from "@/lib/role";
 import { supabase, startGoogleSignIn } from "@/lib/supabase";
 import { clientAppUrl } from "@/lib/clientApp";
 import { EntryField, EntryShell, ErrorNote, primaryButton, textButton } from "@/components/entry/ui";
@@ -163,7 +163,7 @@ function LoginInner() {
       // guided setup, as iOS routes "I am a Vendor" into VendorInfoView. A
       // sign-in goes where it was headed, else by role (defaultLanding).
       // One sign-in for both sides: a client lands in the client app (goTo).
-      goTo(router, mode === "register" ? "/vendor-onboarding" : (next ?? (await defaultLanding(me, role))));
+      goTo(router, mode === "register" ? "/vendor-onboarding" : (await signInLanding(me, next, role)));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {

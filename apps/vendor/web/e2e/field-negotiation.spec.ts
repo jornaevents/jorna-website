@@ -207,6 +207,30 @@ test.describe("field-by-field negotiation", () => {
     await expect(page.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   });
 
+  test("refocusing reloads the round without discarding the client's unsent edits", async ({ page, api }) => {
+    const initial = state({
+      side: "client", turn: "client", round: 3, waiting_count: 0,
+      fields: [field("event.guests", "Guest count", 200)],
+    });
+    api.get("/guest-bookings/tok-1", contract);
+    api.get("/guest-bookings/tok-1/proposals", history);
+    api.get("/guest-bookings/tok-1/negotiation", initial);
+    await pastLinkSteps(page, "tok-1");
+    await page.goto("booking-link/?t=tok-1");
+    await page.getByRole("button", { name: "Ask for changes" }).click();
+    const input = page.getByRole("complementary", { name: "Your answers" }).getByLabel("Guest count");
+    await input.fill("245");
+
+    api.get("/guest-bookings/tok-1/negotiation", { ...initial, round: 4 });
+    api.post("/guest-bookings/tok-1/negotiation/send", { ...initial, round: 5 });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => api.requestsTo("GET", "/guest-bookings/tok-1/negotiation").length).toBeGreaterThanOrEqual(2);
+    await expect(input).toHaveValue("245");
+    await page.getByRole("button", { name: "Send 1 change" }).click();
+    const [request] = api.requestsTo("POST", "/guest-bookings/tok-1/negotiation/send");
+    expect(request.body).toMatchObject({ base_round: 4 });
+  });
+
   test("the client answers on their link, then waits on the vendor before signing", async ({ page, api }) => {
     const clientState = state({
       side: "client", turn: "client", round: 3, waiting_count: 2,
