@@ -576,3 +576,13 @@ test("the standalone conversation composer and moderation remain usable at 320px
   await expect(page.getByText(/Blocked. You won't see/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test("a booking thread outside the loaded bookings still offers Send contract", async ({ page, api }) => {
+  await loginAs(page, api);
+  mockHub(api);
+  // Older than the 100 bookings the hub loads: not known to be signed.
+  api.get("/conversations", [conv("c-old", "Anita Rao", { subject_type: "booking", booking_id: "bk-old" })]);
+  await page.goto("messages/?id=c-old");
+  const details = page.getByRole("complementary", { name: "Details" });
+  await expect(details.getByRole("link", { name: "Send contract" })).toBeVisible();
+});

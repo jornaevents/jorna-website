@@ -443,7 +443,9 @@ export function MessagesHub() {
   // for the client's inquiry form; an older backend (no has_inquiry) keeps
   // the old way.
   const bookedThread = selected?.booking_id ? bookings.find((booking) => booking.booking_id === selected.booking_id) : null;
-  const canStartContract = !selected?.booking_id || (bookedThread ? !bookedThread.signed_at : Boolean(relation?.requestId));
+  // Held back only for a booking known to be signed: the list is capped at
+  // 100 and starts empty, so a booking missing from it says nothing.
+  const canStartContract = !bookedThread?.signed_at;
   const needsInquiry = Boolean(
     selected && relation && !openContract && otherMember && canStartContract && !relation.requestId && selected.has_inquiry === false,
   );
