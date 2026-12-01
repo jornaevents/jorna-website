@@ -437,8 +437,21 @@ export function MessagesHub() {
         : `/contracts/new?conversation=${selected.conversation_id}${relation.leadId ? `&lead=${relation.leadId}` : ""}`
       : null;
 
+  const needsReview = openContract && pipeline?.items.some(
+    (item) => item.booking_id === openContract.bookingId
+      && item.attention === "needs_you"
+      && item.attention_reason === "changes_proposed",
+  );
   const relationActions = (
     <>
+      {openContract && needsReview ? (
+        <Link
+          href={`/leads?negotiate=${encodeURIComponent(openContract.bookingId)}`}
+          className="inline-flex items-center justify-center rounded-full bg-gold px-4 py-2 text-sm font-semibold text-maroon"
+        >
+          Review changes
+        </Link>
+      ) : null}
       {openContract ? (
         <Link
           href={

@@ -115,6 +115,18 @@ test.describe("contracts in the chat", () => {
     await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
   });
 
+  test("shows the agreed payment method in chat details", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/conversations/c1", { ...THREAD, booking_id: "b9", vendor_id: "v1" });
+    api.get("/conversations/c1/messages", { items: [], total: 0, limit: 100, offset: 0 });
+    api.get("/bookings/b9", { contract_token: "tok" });
+    api.get("/guest-bookings/tok", { ...CONTRACT, payment_method: "manual" });
+    await page.goto("conversation/?id=c1");
+    const details = page.getByRole("button", { name: "Details", exact: true });
+    if (await details.isVisible()) await details.click();
+    await expect(page.getByText("Payment method: Pay vendor directly")).toBeVisible();
+  });
+
   test("a booking with no contract says so", async ({ page, api }) => {
     await loginAs(page, api);
     api.get("/bookings/b9", { booking_id: "b9", contract_token: null });
