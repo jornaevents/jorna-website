@@ -551,6 +551,7 @@ export interface Clause {
 /** A contract as its link shows it — GET /guest-bookings/{token}. The same
  *  read the signing page on jornaevents.com uses. */
 export interface Contract {
+  payment_method?: "stripe" | "manual" | null;
   booking_id: string;
   vendor_display_name?: string | null;
   vendor_venmo_handle?: string | null;

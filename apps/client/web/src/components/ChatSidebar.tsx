@@ -127,6 +127,11 @@ export function ChatSidebar({ vendorId, bookingId, lastStep }: { vendorId: strin
             return (
               <>
                 <p className="text-sm font-semibold text-ink">{current.c.service_name || "Your booking"}</p>
+                {current.c.payment_method ? (
+                  <p className="text-sm text-ink-soft">
+                    Payment method: {current.c.payment_method === "stripe" ? "Card through Jorna" : "Pay vendor directly"}
+                  </p>
+                ) : null}
                 <p className={`mt-0.5 flex items-center gap-1.5 text-sm font-medium ${s.tone}`}>
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                   {s.text}
