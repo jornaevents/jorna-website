@@ -665,14 +665,19 @@ export default function VendorOnboardingPage() {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={busy || (step === "offer" && specialties.length === 0)}
-                onClick={() => next(step, nextStep[step])}
-              >
-                {busy ? "Saving…" : "Continue"} <FlowIcon name="arrow" size={14} />
-              </button>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {step === "offer" && specialties.length === 0 ? (
+                  <small className="text-(--e-muted)">Choose at least one service to continue.</small>
+                ) : null}
+                <button
+                  type="button"
+                  className={primaryButton}
+                  disabled={busy || (step === "offer" && specialties.length === 0)}
+                  onClick={() => next(step, nextStep[step])}
+                >
+                  {busy ? "Saving…" : "Continue"} <FlowIcon name="arrow" size={14} />
+                </button>
+              </div>
             )}
           </div>
         </section>

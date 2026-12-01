@@ -36,6 +36,7 @@ test.describe("vendor onboarding", () => {
 
     // Nothing picked, nothing to continue with.
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await expect(page.getByText("Choose at least one service to continue.")).toBeVisible();
     await page.getByRole("button", { name: "Photographer" }).click();
     await expect(page.getByRole("button", { name: "Photographer", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByLabel("About you").fill("Full-service wedding photography team.");

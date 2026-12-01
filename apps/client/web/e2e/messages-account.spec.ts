@@ -62,14 +62,23 @@ test("Account holds profile, password, notifications and privacy, with sign out 
   await expect(page.getByRole("button", { name: "Delete my account permanently" })).toBeVisible();
 });
 
-test("a chat says where prices and changes are handled", async ({ page, api }) => {
+test("a chat with a booking points to the contract for prices and changes", async ({ page, api }) => {
   await loginAs(page, api);
   shell(api);
   api.get("/conversations/c1", conv("c1", "Lens & Light"));
-  api.get("/conversations", [conv("c1", "Lens & Light")]);
+  api.get("/conversations/c2", conv("c2", "Saffron Table", { subject_type: "booking", booking_id: "b2" }));
+  api.get("/conversations", [conv("c1", "Lens & Light"), conv("c2", "Saffron Table", { subject_type: "booking", booking_id: "b2" })]);
   api.get("/conversations/c1/messages", { items: [], total: 0, limit: 100, offset: 0 });
+  api.get("/conversations/c2/messages", { items: [], total: 0, limit: 100, offset: 0 });
+  api.get("/bookings/b2", { booking_id: "b2", contract_token: null });
+
+  // No booking yet: nothing to review.
   await page.goto("conversation/?id=c1");
-  await expect(page.getByText("Prices and changes are handled in your event.")).toBeVisible();
+  await expect(page.getByText("Lens & Light").first()).toBeVisible();
+  await expect(page.getByText("Review prices and changes in your contract.")).toHaveCount(0);
+
+  await page.goto("conversation/?id=c2");
+  await expect(page.getByText("Review prices and changes in your contract.")).toBeVisible();
 });
 
 

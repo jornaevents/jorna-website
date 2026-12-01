@@ -1012,8 +1012,8 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
         saved={choices.saved}
         requested={request ? { serviceId: request.service_id ?? null, clientName: request.client_name ?? null } : null}
         heading={request ? `Accept ${request.client_name ? `${request.client_name}'s` : "this"} request` : "Send a contract"}
-        backHref={request || leadId ? "/leads" : "/contracts"}
-        backLabel={request || leadId ? "Back to Leads" : "All contracts"}
+        backHref={request || leadId ? "/leads" : conversationId ? `/messages?id=${encodeURIComponent(conversationId)}` : "/contracts"}
+        backLabel={request || leadId ? "Back to Leads" : conversationId ? "Back to chat" : "All contracts"}
         onPick={choose}
       />
     );
@@ -1134,10 +1134,10 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     <div className="pb-24 lg:pb-0">
       <header className="mb-6">
         <Link
-          href={editing ? `/contracts/view?id=${editing.booking_id}` : request || leadId ? "/leads" : "/contracts"}
+          href={editing ? `/contracts/view?id=${editing.booking_id}` : request || leadId ? "/leads" : conversationId ? `/messages?id=${encodeURIComponent(conversationId)}` : "/contracts"}
           className="eyebrow hover:text-gold"
         >
-          ← {editing ? "Back to the contract" : request || leadId ? "Back to Leads" : "All contracts"}
+          ← {editing ? "Back to the contract" : request || leadId ? "Back to Leads" : conversationId ? "Back to chat" : "All contracts"}
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <h1 className="serif text-3xl text-maroon dark:text-gold">

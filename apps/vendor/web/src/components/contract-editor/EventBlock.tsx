@@ -73,9 +73,9 @@ export function EventBlock({
       ) : null}
       <div className="sm:col-span-2">
         <p className="mb-1 text-sm font-medium text-ink-soft">
-          Venue address <span className="font-normal text-ink-faint">(optional)</span>
+          Venue address
         </p>
-        <p className="mb-2 text-xs text-ink-faint">Leave it blank if your client will add it.</p>
+        <p className="mb-2 text-xs text-ink-faint">You can send without it and let your client add it. It&apos;s needed before they sign.</p>
         <AddressStringFields value={draft.location} onChange={(location) => set({ location })} />
       </div>
       <Field

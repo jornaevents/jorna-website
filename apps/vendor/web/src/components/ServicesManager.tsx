@@ -607,9 +607,11 @@ export function ServicesManager({
   const editorCard =
     editing !== null ? (
         <Card className="mt-5 p-6">
-          <h3 className="serif text-xl text-ink">
-            {editing === "new" ? "New package" : "Edit package"}
-          </h3>
+          {(!autoStartNew || editing !== "new") && (
+            <h3 className="serif text-xl text-ink">
+              {editing === "new" ? "New package" : "Edit package"}
+            </h3>
+          )}
           <form onSubmit={save} noValidate className="mt-4 grid gap-4">
             {validationErrors.length ? (
               <div role="alert" className="rounded-lg bg-maroon/10 px-3 py-2 text-sm text-maroon dark:text-gold">
@@ -952,7 +954,7 @@ export function ServicesManager({
                   setMatched(null);
                 }}
               >
-                Cancel
+                Discard package edits
               </Button>
             </div>
           </form>

@@ -375,7 +375,12 @@ function MarketplaceInner() {
         </Button>
       </div>
 
-      <EventQuantityBar value={eventInputs} onChange={setEventInputs} showPerformers={showPerformers} />
+      <EventQuantityBar
+        value={eventInputs}
+        onChange={setEventInputs}
+        showPerformers={showPerformers}
+        hint="The faint numbers are examples. Enter your own quantities to see estimated totals."
+      />
 
       <h2 className="mt-8 mb-3 text-lg font-bold text-ink">Browse by category</h2>
       <CategoryTiles taxonomy={taxonomy} pick={pick} onPick={choose} />
@@ -572,27 +577,23 @@ function MarketplaceInner() {
         </div>
       ) : null}
       {/* The shortlist, and the way on to comparing it (signed-in only). */}
-      {shortlist.canSave ? (
+      {shortlist.canSave && shortlist.saved?.length ? (
         <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom)+0.75rem)] z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-[0_12px_36px_rgba(67,27,24,0.12)] backdrop-blur desk:bottom-4">
           <span className="grid">
             <strong className="text-sm text-ink">
-              {shortlist.saved?.length
-                ? `${shortlist.saved.length} ${shortlist.saved.length === 1 ? "package" : "packages"} selected`
-                : "Select packages to compare"}
+              {shortlist.saved.length} {shortlist.saved.length === 1 ? "package" : "packages"} selected
             </strong>
             <small className="text-xs text-ink-soft">Tap the heart on any package to add it.</small>
           </span>
-          {shortlist.saved?.length ? (
-            <span className="flex items-center gap-2">
-              <Button size="md" variant="ghost" onClick={shortlist.clear}>
-                Clear
-              </Button>
-              {/* Carries the event along, so Compare's totals match the cards'. */}
-              <LinkButton size="md" href={`/compare${quantityQuery(quantity)}`}>
-                Next · Compare
-              </LinkButton>
-            </span>
-          ) : null}
+          <span className="flex items-center gap-2">
+            <Button size="md" variant="ghost" onClick={shortlist.clear}>
+              Clear
+            </Button>
+            {/* Carries the event along, so Compare's totals match the cards'. */}
+            <LinkButton size="md" href={`/compare${quantityQuery(quantity)}`}>
+              Next · Compare
+            </LinkButton>
+          </span>
         </div>
       ) : null}
     </div>
