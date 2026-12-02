@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeEvent } from "./contractTimeline";
+import { describeEvent, isActivityWarning } from "./contractTimeline";
 
 const at = "2030-05-02T12:00:00Z";
 const details = (detail: Record<string, unknown>) =>
@@ -69,5 +69,21 @@ describe("addendum rows (backend DECISIONS #38)", () => {
   it("says the total moved", () => {
     const e = { at: "2030-01-01T00:00:00Z", kind: "addendum_applied", actor: "system", detail: { title: "Extra lighting", total_before: 136000, total_after: 166000 } };
     expect(describeEvent(e as unknown as Parameters<typeof describeEvent>[0], {})).toBe("Extra lighting changed the total from $1,360.00 to $1,660.00");
+  });
+});
+
+describe("contract activity labels", () => {
+  const event = (kind: string) => ({ at, kind, actor: "vendor" as const, detail: null });
+
+  it("describes the chat post and marks failed email events as warnings", () => {
+    expect(describeEvent(event("posted_to_chat"), {})).toBe("Posted in your chat");
+    expect(isActivityWarning(event("posted_to_chat"))).toBe(false);
+    expect(isActivityWarning(event("email_failed"))).toBe(true);
+    expect(isActivityWarning(event("document_email_failed"))).toBe(true);
+    expect(describeEvent(event("email_failed"), {})).toContain("Couldn't email");
+  });
+
+  it("uses readable words for an unrecognized event identifier", () => {
+    expect(describeEvent(event("future_contract_event"), {})).toBe("Future contract event");
   });
 });

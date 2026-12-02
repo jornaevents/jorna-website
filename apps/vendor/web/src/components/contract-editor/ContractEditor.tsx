@@ -31,6 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { contractActions } from "@/lib/contractActions";
 import { ApiError } from "@jorna/shared/lib/api";
 import {
   convertLead,
@@ -229,6 +230,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   // the client, this contract goes out to.
   const conversationId = params.get("conversation");
   const editId = params.get("edit");
+  const wordingOnly = mode === "contract" && Boolean(editId) && params.get("wording") === "1";
   // Revise (backend DECISIONS #23): the client's proposed changes, already
   // in, as the start of the vendor's next version.
   const proposalId = params.get("proposal");
@@ -631,7 +633,13 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   // The parties and the event are each contract's own, so a template doesn't
   // show them; they keep their place in its order.
   const shownLayout = isTemplate ? layout.filter((b) => b.type !== "parties" && b.type !== "event") : layout;
-  const locked = Boolean(editing && (editing.signed_at || editing.status === "rejected"));
+  const editingActions = editing ? contractActions(editing) : null;
+  const locked = Boolean(editing && !editingActions?.editHref);
+  const legacyRevision = Boolean(editing && !editing.negotiation && revising?.status === "open" && revising.proposal_id === proposalId);
+  // Once sent, terms change in the negotiation; "Edit wording only" still
+  // opens this editor for the wording, titles and new sections. The backend
+  // refuses a save that moves an agreed term and says to negotiate it.
+  const negotiationOnly = editing && editing.contract_status !== "draft" && !legacyRevision && !wordingOnly;
   const firstPackage = draft.lines.find((l) => l.kind === "package")?.name;
   // With the client's name, so two contracts from one package can be told
   // apart in the list (2026-10-26: two "test agreement"s side by side).
@@ -654,7 +662,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   const draftEdit = editing?.contract_status === "draft";
   // A marketplace request becomes a proposal on send and has no draft of its
   // own; a sent contract and a template save when told to.
-  const autosaveOn = !isTemplate && !requestId && !revising && (editing ? draftEdit : !choosing);
+  const autosaveOn = !wordingOnly && !locked && !isTemplate && !requestId && !revising && (editing ? draftEdit : !choosing);
 
   async function persist(): Promise<Contract | null> {
     while (inflight.current) await inflight.current.catch(() => null);
@@ -908,6 +916,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   }
 
   async function submit(mode: "send" | "draft" | "save", allowHeld = false) {
+    if (locked || negotiationOnly) return;
     setHeldClash(null);
     if (mode !== "draft" && issues.length) {
       showProblems();
@@ -1026,10 +1035,23 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
         <p className="mt-3 text-ink-soft">
           {editing.signed_at
             ? "It's signed — a signed agreement doesn't change. Add an addendum to it instead."
-            : "It was voided or declined."}
+            : editing.contract_status === "awaiting_vendor"
+              ? "Your client has signed. Review the contract to sign or decline it."
+              : "This contract is closed."}
         </p>
         <LinkButton href={`/contracts/view?id=${editing.booking_id}`} className="mt-6">
           Back to the contract
+        </LinkButton>
+      </div>
+    );
+  }
+
+  if (negotiationOnly) {
+    return (
+      <div className="mx-auto w-[min(560px,100%-2rem)] py-20 text-center">
+        <h1 className="serif text-3xl text-maroon dark:text-gold">Edit through negotiation</h1>
+        <LinkButton href={editingActions?.editHref ?? "/contracts"} className="mt-6">
+          Open negotiation
         </LinkButton>
       </div>
     );

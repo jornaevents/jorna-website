@@ -561,9 +561,6 @@ function LeadDrawer({
               >
                 {status === "expired" ? "Resend and hold again" : "Resend"}
               </Button>
-              <Link href={`/contracts/new?edit=${item.booking_id}`} className="self-center px-2 text-sm font-semibold text-gold">
-                Edit
-              </Link>
               <Button variant="quiet" className={ghost} disabled={busy != null} onClick={() => setConfirm("void")}>
                 Void
               </Button>
@@ -644,7 +641,7 @@ function LeadDrawer({
       ) : null}
 
       <div className="mt-6">
-        <p className="eyebrow">Timeline</p>
+        <p className="eyebrow">Activity</p>
         <ol className="mt-2.5 grid gap-2.5 border-l border-line pl-4">
           {item.created_at ? (
             <TimelineRow at={item.created_at}>

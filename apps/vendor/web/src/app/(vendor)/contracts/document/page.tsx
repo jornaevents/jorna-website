@@ -79,13 +79,12 @@ function DocumentEditorInner() {
   // An addendum's priced items (decision B, backend DECISIONS #38): once both
   // sign, the booking's total and remaining payments follow.
   const [added, setAdded] = useState<{ key: string; name: string; price: string; quantity: string }[]>([]);
-  const [emailClient, setEmailClient] = useState(true);
   const [templateName, setTemplateName] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [busy, setBusy] = useState<"send" | "copy" | "draft" | "save" | null>(null);
+  const [busy, setBusy] = useState<"send" | "draft" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ doc: AttachedDocument; copied: boolean } | null>(null);
+  const [done, setDone] = useState<AttachedDocument | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login?next=/contracts&role=vendor");
@@ -202,16 +201,7 @@ function DocumentEditorInner() {
     }
   }
 
-  async function copy(token: string): Promise<boolean> {
-    try {
-      await navigator.clipboard.writeText(guestDocumentLink(token));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async function submit(mode: "send" | "copy" | "draft" | "save") {
+  async function submit(mode: "send" | "draft" | "save") {
     if (!booking) return;
     if (mode !== "draft" && problems.length) {
       setError(problems[0]);
@@ -232,26 +222,27 @@ function DocumentEditorInner() {
           }
         : {}),
     };
-    const email = mode === "send" && emailClient;
+    // Until document chat delivery is verified, preserve the existing email path.
+    const emailClient = mode === "send" && Boolean(booking.guest_email || booking.user_id);
     try {
       let doc: AttachedDocument;
       if (existing) {
         doc = await updateDocument(existing.document_id, payload);
         // Saving an already-sent one keeps its link; sending a draft opens it.
-        if (mode === "send" || mode === "copy") doc = await sendDocument(doc.document_id, email);
+        if (mode === "send") doc = await sendDocument(doc.document_id, emailClient);
       } else {
         doc = await createDocument(booking.booking_id, {
           kind,
           ...payload,
           send: mode !== "draft",
-          email_client: email,
+          email_client: emailClient,
         });
       }
       if (mode === "save") {
         router.push(backTo(booking));
         return;
       }
-      setDone({ doc, copied: mode === "copy" && doc.token ? await copy(doc.token) : false });
+      setDone(doc);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't save the document.");
     } finally {
@@ -335,33 +326,28 @@ function DocumentEditorInner() {
 
   // ── Sent / saved ──
   if (done) {
-    const { doc, copied } = done;
+    const doc = done;
     const isDraft = doc.status === "draft";
     return (
       <div className="mx-auto w-[min(640px,100%-2rem)] text-center">
         <p className="eyebrow">{KIND_LABEL[doc.kind]}</p>
         <h1 className="serif mt-3 text-4xl text-maroon dark:text-gold">
-          {isDraft ? "Saved as a draft" : copied ? "Link copied" : "Sent"}
+          {isDraft ? "Saved as a draft" : "Sent"}
         </h1>
         <p className="mt-3 text-ink-soft">
           {isDraft
             ? "Nothing has gone to your client. Send it from the contract when it's ready."
-            : `${clientOf(booking)} reads it and signs on its own link.${
+            : `${clientOf(booking)} can review and sign the document.${
                 kind === "addendum" && added.length
                   ? " Once you both sign, the total and the payments still to come change as it says."
-                  : " It doesn't change the booking's price, date or payments."
+                  : kind === "cancellation" ? " Once you both sign, the booking ends." : ""
               }`}
         </p>
         {!isDraft && doc.token ? (
-          <div className="mt-8 rounded-2xl border border-card-edge bg-card p-5 text-left shadow-[var(--shadow-card)]">
-            <p className="break-all rounded-lg bg-ground-2 px-3 py-2.5 font-mono text-sm text-ink">{guestDocumentLink(doc.token)}</p>
-            <Button
-              className="mt-3 w-full"
-              onClick={async () => setDone({ doc, copied: await copy(doc.token!) })}
-            >
-              {copied ? "Copied!" : "Copy link"}
-            </Button>
-          </div>
+          <label className="mt-6 grid gap-1 text-left text-sm text-ink-soft">
+            Signing link for manual delivery
+            <input readOnly value={guestDocumentLink(doc.token)} className="w-full rounded-md border border-card-edge bg-card px-3 py-2 text-ink" />
+          </label>
         ) : null}
         <div className="mt-6 flex flex-wrap justify-center gap-4">
           <LinkButton href={backTo(booking)} variant="ghost">
@@ -375,7 +361,7 @@ function DocumentEditorInner() {
     );
   }
 
-  const locked = existing && ["signed", "declined", "voided"].includes(existing.status);
+  const locked = existing && !["draft", "sent", "viewed"].includes(existing.status);
   if (locked) {
     return (
       <div className="mx-auto w-[min(560px,100%-2rem)] py-20 text-center">
@@ -388,7 +374,6 @@ function DocumentEditorInner() {
     );
   }
 
-  const canEmail = Boolean(booking.guest_email || booking.user_id);
   const unsent = !existing || existing.status === "draft";
 
   return (
@@ -552,17 +537,8 @@ function DocumentEditorInner() {
             <div className="mt-4 grid gap-2">
               {unsent ? (
                 <>
-                  {canEmail ? (
-                    <label className="flex items-center gap-2 text-sm text-ink-soft">
-                      <input type="checkbox" checked={emailClient} onChange={(e) => setEmailClient(e.target.checked)} />
-                      Email it to {clientOf(booking)}
-                    </label>
-                  ) : null}
                   <Button disabled={busy !== null || problems.length > 0} onClick={() => submit("send")}>
                     {busy === "send" ? "Sending…" : "Send"}
-                  </Button>
-                  <Button variant="ghost" disabled={busy !== null || problems.length > 0} onClick={() => submit("copy")}>
-                    {busy === "copy" ? "Creating link…" : "Copy link"}
                   </Button>
                   <Button variant="quiet" disabled={busy !== null} onClick={() => submit("draft")}>
                     {busy === "draft" ? "Saving…" : "Save as draft"}

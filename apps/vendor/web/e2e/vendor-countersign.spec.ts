@@ -86,7 +86,7 @@ test.describe("vendor countersignature", () => {
     api.post("/contracts/c-1/decline-signature", contract({ status: "rejected", contract_status: "voided" }));
 
     await page.goto("contracts/view/?id=c-1");
-    await page.getByRole("button", { name: "Don't sign" }).click();
+    await page.getByRole("button", { name: "Not yet / decline", exact: true }).click();
     const confirm = page.getByRole("button", { name: "Don't sign" });
     await expect(confirm).toBeDisabled();
     await page.getByLabel("Why you're not signing").fill("No longer free that night.");
@@ -96,6 +96,24 @@ test.describe("vendor countersignature", () => {
     expect(api.requestsTo("POST", "/contracts/c-1/decline-signature")[0].body).toEqual({
       reason: "No longer free that night.",
     });
+  });
+
+  test("a voided contract shows the recorded signature-decline actor, date, and reason", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/contracts/c-1", contract({
+      status: "rejected",
+      contract_status: "voided",
+      timeline: [{
+        at: "2030-01-19T16:00:00Z",
+        kind: "signature_declined",
+        actor: "vendor",
+        detail: { reason: "No longer free that night." },
+      }],
+    }));
+    api.get("/contracts/c-1/documents", { items: [], total: 0 });
+
+    await page.goto("contracts/view/?id=c-1");
+    await expect(page.getByText(/You voided the contract on .*Jan 19, 2030.*No longer free that night/)).toBeVisible();
   });
 
   const guest = (overrides: Record<string, unknown> = {}) => ({

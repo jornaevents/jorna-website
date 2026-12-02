@@ -348,17 +348,16 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`vendor-shell ${dmSans.variable} ${manrope.variable} desk:grid desk:grid-cols-[236px_minmax(0,1fr)] rail:grid-cols-[76px_minmax(0,1fr)]`}>
-      <aside
-        style={{ background: "var(--rail-bg)" }}
-        className="sticky top-0 hidden h-screen flex-col justify-between overflow-y-auto px-[18px] pb-5 pt-[31px] desk:flex rail:px-3"
-      >
-        <div>
-          <div className="px-2.5 pb-9 rail:px-1">
-            <Brand />
+      <aside style={{ background: "var(--rail-bg)" }} className="hidden desk:block">
+        <div className="sticky top-0 flex h-dvh flex-col justify-between overflow-y-auto px-[18px] pb-5 pt-[31px] rail:px-3">
+          <div>
+            <div className="px-2.5 pb-9 rail:px-1">
+              <Brand />
+            </div>
+            {mainNav()}
           </div>
-          {mainNav()}
+          {footer()}
         </div>
-        {footer()}
       </aside>
 
       {/* Phones and tablets: a top bar, and the same nav as a full-screen sheet. */}

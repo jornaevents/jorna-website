@@ -447,10 +447,39 @@ test.describe("contract change proposals", () => {
     api.get("/contracts/c-1/documents", { items: [], total: 0 });
 
     await page.goto("contracts/view/?id=c-1");
-    await expect(page.getByText("Priya Mehta proposed changes.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Review changes" })).toHaveAttribute(
+    await expect(page.getByText(/Priya Mehta asked for (?:\d+ )?changes\./)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Answer changes" })).toHaveAttribute(
       "href",
       /contracts\/changes\/?\?id=c-1/,
     );
+    await page.getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Edit contract" })).toHaveAttribute("href", /contracts\/changes\/?\?id=c-1$/);
+  });
+  test("Edit wording only links to the full editor", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/vendors/me", mockVendorDetail());
+    api.get("/contracts/c-1", contract());
+    api.get("/contracts/c-1/proposals", history());
+
+    await page.goto("contracts/changes/?id=c-1");
+    await expect(page.getByRole("link", { name: "Edit wording only" })).toHaveAttribute(
+      "href",
+      /contracts\/new\/?\?edit=c-1&wording=1$/,
+    );
+  });
+
+  test("a contract awaiting the vendor's signature is locked on both editing routes", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/vendors/me", mockVendorDetail());
+    api.get("/contracts/c-1", contract({ contract_status: "awaiting_vendor" }));
+    api.get("/contracts/c-1/proposals", history());
+
+    await page.goto("contracts/changes/?id=c-1");
+    await expect(page.getByText(/Your client has signed. Review the contract/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Edit wording only" })).toHaveCount(0);
+    await page.goto("contracts/new/?edit=c-1&wording=1");
+    await expect(page.getByRole("heading", { name: "This contract can't be edited" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    expect(api.requestsTo("PATCH", "/contracts/c-1")).toHaveLength(0);
   });
 });

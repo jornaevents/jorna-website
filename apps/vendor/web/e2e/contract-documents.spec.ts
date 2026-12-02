@@ -103,7 +103,7 @@ test.describe("contract editor and attached documents (step 7b)", () => {
     expect(layout[3]).toMatchObject({ title: "Meals" });
   });
 
-  test("an addendum attaches to a signed booking and is sent as a link", async ({ page, api }) => {
+  test("an addendum preserves email delivery and exposes a manual signing link", async ({ page, api }) => {
     await loginAs(page, api);
     const vendor = mockVendorDetail({ f_name: "Sound", l_name: "Studio" });
     api.get("/vendors/me", vendor);
@@ -145,17 +145,19 @@ test.describe("contract editor and attached documents (step 7b)", () => {
     await expect(page.getByRole("heading", { name: "New service addendum" })).toBeVisible();
     await page.getByLabel("Document title").fill("Later finish");
     await page.getByLabel("Section text").first().fill("The reception now ends at midnight.");
-    await page.getByLabel(/Email it to/).uncheck();
+    await expect(page.getByLabel(/Email it to/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0);
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Sent" })).toBeVisible();
-    await expect(page.getByText("/app/booking-link?d=dtok-1")).toBeVisible();
+    await expect(page.getByLabel("Signing link for manual delivery")).toHaveValue(/\/app\/booking-link\?d=dtok-1$/);
+    await expect(page.getByText("Meera Iyer can review and sign the document.", { exact: true })).toBeVisible();
     const [call] = api.requestsTo("POST", "/contracts/signed-1/documents");
     expect(call.body).toMatchObject({
       kind: "addendum",
       title: "Later finish",
       send: true,
-      email_client: false,
+      email_client: true,
       sections: [{ title: "What changes", body: "The reception now ends at midnight." }, { title: "Everything else stays the same" }],
     });
   });
@@ -282,14 +284,18 @@ test.describe("contract editor and attached documents (step 7b)", () => {
     api.post("/contract-documents/d-1/void", { document_id: "d-1", status: "voided" });
 
     await page.goto("contracts/view/?id=c-1");
+    await page.getByText("Show signed contract", { exact: true }).click();
     await expect(page.getByRole("heading", { name: "Wedding reception DJ agreement" })).toBeVisible();
     await expect(page.getByText("You sent “Later finish”")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add an addendum" })).toHaveAttribute(
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Add an addendum" })).toHaveAttribute(
       "href",
       /contracts\/document\/?\?kind=addendum&booking=c-1/,
     );
+    await page.keyboard.press("Escape");
     await expect(page.getByText("Later finish", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Void", exact: true }).click();
+    await page.getByRole("button", { name: "More actions for Later finish" }).click();
+    await page.getByRole("menuitem", { name: "Void", exact: true }).click();
     expect(api.requestsTo("POST", "/contract-documents/d-1/void")).toHaveLength(1);
   });
 });
@@ -331,9 +337,10 @@ test.describe("PDF downloads", () => {
     });
 
     await page.goto("contracts/view/?id=c-1");
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download signed PDF" }).click(),
+      page.getByRole("menuitem", { name: "Download signed PDF" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("reception-agreement-2030-06-01.pdf");
   });

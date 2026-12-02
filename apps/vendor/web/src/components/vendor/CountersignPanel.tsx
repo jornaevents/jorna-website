@@ -37,6 +37,9 @@ export function CountersignPanel({
   onSign,
   onDecline,
   onDone,
+  startSigning = false,
+  actions,
+  declineLabel = "Don't sign",
 }: {
   clientName: string;
   clientSignedAt?: string | null;
@@ -51,9 +54,12 @@ export function CountersignPanel({
   onDecline: (reason: string) => Promise<unknown>;
   /** After either: the caller reloads, and shows this. */
   onDone: (message: string) => void;
+  startSigning?: boolean;
+  actions?: React.ReactNode;
+  declineLabel?: string;
 }) {
   const { user } = useAuth();
-  const [mode, setMode] = useState<"idle" | "sign" | "decline">("idle");
+  const [mode, setMode] = useState<"idle" | "sign" | "decline">(startSigning ? "sign" : "idle");
   const accountName = [user?.f_name, user?.l_name].filter(Boolean).join(" ");
   const [name, setName] = useState(accountName);
   const [otherName, setOtherName] = useState(false);
@@ -103,11 +109,18 @@ export function CountersignPanel({
       </p>
 
       {mode === "idle" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => setMode("sign")}>Sign</Button>
-          <Button variant="quiet" onClick={() => setMode("decline")}>
-            Don&apos;t sign
+        <div className={actions
+          ? "mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+          : "mt-3 flex flex-wrap gap-2"}>
+          <Button className={actions ? "col-start-1 row-start-1 w-full sm:w-auto" : undefined} onClick={() => setMode("sign")}>Sign</Button>
+          <Button
+            className={actions ? "col-span-full row-start-2 justify-self-start sm:col-span-1 sm:col-start-2 sm:row-start-1" : undefined}
+            variant="quiet"
+            onClick={() => setMode("decline")}
+          >
+            {declineLabel}
           </Button>
+          {actions}
         </div>
       ) : null}
 
@@ -199,6 +212,8 @@ export function CountersignPanel({
           </div>
         </div>
       ) : null}
+
+      {mode !== "idle" && actions ? <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">{actions}</div> : null}
 
       {error ? (
         <p role="alert" className="mt-3 rounded-lg bg-maroon/10 px-3 py-2 text-sm text-maroon dark:text-gold">
