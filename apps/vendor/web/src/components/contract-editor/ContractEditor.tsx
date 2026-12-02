@@ -31,7 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
-import { contractActions, contractChangesHref } from "@/lib/contractActions";
+import { contractActions } from "@/lib/contractActions";
 import { ApiError } from "@jorna/shared/lib/api";
 import {
   convertLead,
@@ -211,54 +211,6 @@ function readSaved(key: string): { draft: Draft; at: string } | null {
 
 function scrollToBlock(id: string) {
   document.getElementById(`block-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function ContractWordingEditor({ contract }: { contract: Contract }) {
-  const router = useRouter();
-  const [title, setTitle] = useState(contract.document_title ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const backHref = contractChangesHref(contract.booking_id);
-  const documentTitle = title.trim() || null;
-  const unchanged = documentTitle === (contract.document_title || null);
-
-  async function save() {
-    if (busy || unchanged || !contractActions(contract).wordingHref) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // The wording screen can only update document metadata. All contract
-      // terms stay in the negotiation and proposal workflows.
-      await updateContract(contract.booking_id, { document_title: documentTitle });
-      router.push(backHref);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't save the wording.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mx-auto w-[min(560px,100%-2rem)]">
-      <Link href={backHref} className="eyebrow hover:text-gold">← Back to negotiation</Link>
-      <h1 className="serif mt-3 text-3xl text-maroon dark:text-gold">Edit wording only</h1>
-      <p className="mt-2 text-sm text-ink-soft">You can change the agreement title here. Use negotiation to change the contract terms.</p>
-      <form className="mt-5 grid justify-items-start gap-3" onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}>
-        <Field
-          label="Agreement title"
-          value={title}
-          maxLength={200}
-          placeholder={`${contract.service_name ?? "Services"} agreement`}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        {error ? <p role="alert" className="text-sm text-maroon dark:text-gold">{error}</p> : null}
-        <Button type="submit" disabled={busy || unchanged}>{busy ? "Saving…" : "Save wording"}</Button>
-      </form>
-    </div>
-  );
 }
 
 /** mode "template" (/contracts/template) edits a template instead of a
@@ -684,7 +636,10 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   const editingActions = editing ? contractActions(editing) : null;
   const locked = Boolean(editing && !editingActions?.editHref);
   const legacyRevision = Boolean(editing && !editing.negotiation && revising?.status === "open" && revising.proposal_id === proposalId);
-  const negotiationOnly = editing && editing.contract_status !== "draft" && !legacyRevision;
+  // Once sent, terms change in the negotiation; "Edit wording only" still
+  // opens this editor for the wording, titles and new sections. The backend
+  // refuses a save that moves an agreed term and says to negotiate it.
+  const negotiationOnly = editing && editing.contract_status !== "draft" && !legacyRevision && !wordingOnly;
   const firstPackage = draft.lines.find((l) => l.kind === "package")?.name;
   // With the client's name, so two contracts from one package can be told
   // apart in the list (2026-10-26: two "test agreement"s side by side).
@@ -961,7 +916,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
   }
 
   async function submit(mode: "send" | "draft" | "save", allowHeld = false) {
-    if (wordingOnly || locked || negotiationOnly) return;
+    if (locked || negotiationOnly) return;
     setHeldClash(null);
     if (mode !== "draft" && issues.length) {
       showProblems();
@@ -1091,16 +1046,12 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     );
   }
 
-  if (wordingOnly && editing?.booking_id === editId && editingActions?.wordingHref) {
-    return <ContractWordingEditor key={editing.booking_id} contract={editing} />;
-  }
-
-  if (wordingOnly || negotiationOnly) {
+  if (negotiationOnly) {
     return (
       <div className="mx-auto w-[min(560px,100%-2rem)] py-20 text-center">
-        <h1 className="serif text-3xl text-maroon dark:text-gold">{negotiationOnly ? "Edit through negotiation" : "Wording editor unavailable"}</h1>
+        <h1 className="serif text-3xl text-maroon dark:text-gold">Edit through negotiation</h1>
         <LinkButton href={editingActions?.editHref ?? "/contracts"} className="mt-6">
-          {negotiationOnly ? "Open negotiation" : "Back to the contract editor"}
+          Open negotiation
         </LinkButton>
       </div>
     );

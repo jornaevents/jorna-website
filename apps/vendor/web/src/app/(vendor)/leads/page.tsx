@@ -561,9 +561,6 @@ function LeadDrawer({
               >
                 {status === "expired" ? "Resend and hold again" : "Resend"}
               </Button>
-              <Link href={`/contracts/new?edit=${item.booking_id}`} className="self-center px-2 text-sm font-semibold text-gold">
-                Edit
-              </Link>
               <Button variant="quiet" className={ghost} disabled={busy != null} onClick={() => setConfirm("void")}>
                 Void
               </Button>

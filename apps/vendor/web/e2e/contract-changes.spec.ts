@@ -455,30 +455,17 @@ test.describe("contract change proposals", () => {
     await page.getByRole("button", { name: "More actions" }).click();
     await expect(page.getByRole("menuitem", { name: "Edit contract" })).toHaveAttribute("href", /contracts\/changes\/?\?id=c-1$/);
   });
-  test("wording navigation can only save the agreement title", async ({ page, api }) => {
+  test("Edit wording only links to the full editor", async ({ page, api }) => {
     await loginAs(page, api);
     api.get("/vendors/me", mockVendorDetail());
-    let current = contract({ document_title: "Reception agreement" });
-    api.get("/contracts/c-1", () => current);
+    api.get("/contracts/c-1", contract());
     api.get("/contracts/c-1/proposals", history());
-    api.patch("/contracts/c-1", () => {
-      current = contract({ document_title: "Evening reception agreement" });
-      return current;
-    });
 
     await page.goto("contracts/changes/?id=c-1");
-    const wording = page.getByRole("link", { name: "Edit wording only" });
-    await expect(wording).toHaveAttribute("href", /contracts\/new\/?\?edit=c-1&wording=1$/);
-    await wording.click();
-
-    await expect(page.getByRole("heading", { name: "Edit wording only" })).toBeVisible();
-    await expect(page.locator("form input")).toHaveCount(1);
-    await page.getByLabel("Agreement title").fill("Evening reception agreement");
-    await page.getByRole("button", { name: "Save wording" }).click();
-    await expect(page).toHaveURL(/contracts\/changes\/?\?id=c-1$/);
-    expect(api.requestsTo("PATCH", "/contracts/c-1").map((call) => call.body)).toEqual([
-      { document_title: "Evening reception agreement" },
-    ]);
+    await expect(page.getByRole("link", { name: "Edit wording only" })).toHaveAttribute(
+      "href",
+      /contracts\/new\/?\?edit=c-1&wording=1$/,
+    );
   });
 
   test("a contract awaiting the vendor's signature is locked on both editing routes", async ({ page, api }) => {
@@ -492,7 +479,7 @@ test.describe("contract change proposals", () => {
     await expect(page.getByRole("link", { name: "Edit wording only" })).toHaveCount(0);
     await page.goto("contracts/new/?edit=c-1&wording=1");
     await expect(page.getByRole("heading", { name: "This contract can't be edited" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save wording" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
     expect(api.requestsTo("PATCH", "/contracts/c-1")).toHaveLength(0);
   });
 });

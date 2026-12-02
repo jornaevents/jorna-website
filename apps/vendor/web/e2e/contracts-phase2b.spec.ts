@@ -114,6 +114,30 @@ test.describe("contracts — Phase 2b (proposals)", () => {
     expect(api.requestsTo("PATCH", "/contracts/c-1")).toHaveLength(0);
   });
 
+  test("Edit wording only opens the full editor and saves the whole document", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/vendors/me", mockVendorDetail());
+    api.get("/services", {
+      items: [{ service_id: "svc-1", vendor_id: "vendor-1", name: "Reception set", price: 1400, add_ons: [] }],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
+    api.get("/contract-templates", { items: [], total: 0 });
+    api.get("/contracts/c-1", contract());
+    api.patch("/contracts/c-1", contract({ revision: 2 }));
+
+    await page.goto("contracts/new/?edit=c-1&wording=1");
+    await expect(page.getByRole("heading", { name: "Edit contract" })).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(page).toHaveURL(/contracts\/view\/?\?id=c-1/);
+    const [call] = api.requestsTo("PATCH", "/contracts/c-1");
+    // The wording and sections go back as they are; the backend refuses a
+    // moved agreed term and says to negotiate it.
+    expect(call.body).toMatchObject({ terms_clauses: [{ key: "cancel", title: "Cancellation" }] });
+  });
+
   test("the client sees the plan and terms, and must sign the latest version", async ({ page, api }) => {
     const guest = (over: Record<string, unknown> = {}) => {
       const c = contract(over);
