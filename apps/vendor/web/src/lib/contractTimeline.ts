@@ -47,6 +47,10 @@ function count(n: number, word: string): string {
 }
 
 /** One timeline row in words. */
+export function isActivityWarning(event: ContractEvent): boolean {
+  return event.kind === "email_failed" || event.kind === "document_email_failed";
+}
+
 export function describeEvent(e: ContractEvent, c: { signer_name?: string | null }): string {
   const d = e.detail ?? {};
   switch (e.kind) {
@@ -57,6 +61,8 @@ export function describeEvent(e: ContractEvent, c: { signer_name?: string | null
       return `${e.kind === "sent" ? "Sent" : "Resent"}${
         typeof d.hold_expires_at === "string" ? ` — date held until ${prettyDate(d.hold_expires_at)}` : ""
       }`;
+    case "posted_to_chat":
+      return "Posted in your chat";
     case "emailed":
       return `Link emailed to ${typeof d.to === "string" ? d.to : "your client"}`;
     case "email_failed":
@@ -125,6 +131,8 @@ export function describeEvent(e: ContractEvent, c: { signer_name?: string | null
       return `You wrote “${docTitle(d)}”`;
     case "document_sent":
       return `You sent “${docTitle(d)}”`;
+    case "document_email_failed":
+      return `Couldn’t email “${docTitle(d)}” to your client`;
     case "document_emailed":
       return `A document was emailed to ${typeof d.to === "string" ? d.to : "your client"}`;
     case "document_edited":
@@ -201,6 +209,7 @@ export function describeEvent(e: ContractEvent, c: { signer_name?: string | null
     case "copy_sent":
       return d.to === "vendor" ? "A signed copy was emailed to you" : "A signed copy was emailed to your client";
     default:
-      return e.kind;
+      const label = e.kind.replace(/[_-]+/g, " ").trim();
+      return label ? label[0].toUpperCase() + label.slice(1) : "Contract updated";
   }
 }

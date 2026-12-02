@@ -644,7 +644,7 @@ function LeadDrawer({
       ) : null}
 
       <div className="mt-6">
-        <p className="eyebrow">Timeline</p>
+        <p className="eyebrow">Activity</p>
         <ol className="mt-2.5 grid gap-2.5 border-l border-line pl-4">
           {item.created_at ? (
             <TimelineRow at={item.created_at}>

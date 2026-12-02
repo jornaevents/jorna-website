@@ -13,6 +13,8 @@
 // Used by the Leads page's negotiation panel and /contracts/changes.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { contractActions } from "@/lib/contractActions";
 import { ApiError } from "@jorna/shared/lib/api";
 import {
   acceptProposal,
@@ -48,10 +50,12 @@ export function VendorNegotiation({
   onClose,
   onDone,
   headerActions,
+  showWordingLink = false,
 }: {
   bookingId: string;
   onClose?: () => void;
   headerActions?: ReactNode;
+  showWordingLink?: boolean;
   /** After Send or Decline went through: what happened, for the host to show. */
   onDone: (message: string) => void;
 }) {
@@ -123,6 +127,28 @@ export function VendorNegotiation({
     );
   }
 
+  const eligibility = contractActions(contract);
+  if (!eligibility.editHref) {
+    return (
+      <div className="grid h-full place-items-center p-8 text-center">
+        <p className="text-ink-soft">
+          {contract.contract_status === "awaiting_vendor"
+            ? "Your client has signed. Review the contract to sign or decline it."
+            : "This contract is closed."}
+        </p>
+      </div>
+    );
+  }
+
+  const wordingHref = showWordingLink ? eligibility.wordingHref : null;
+  const actions = wordingHref ? (
+    <>
+      {headerActions}
+      <Link href={wordingHref} className="self-center text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
+        Edit wording only
+      </Link>
+    </>
+  ) : headerActions;
   const client = contract.guest_name || "Your client";
   const vendorName = contract.vendor_display_name || "You";
 
@@ -136,7 +162,7 @@ export function VendorNegotiation({
         vendorName={vendorName}
         onClose={onClose}
         onDone={onDone}
-        headerActions={headerActions}
+        headerActions={actions}
       />
     );
   }
@@ -168,7 +194,7 @@ export function VendorNegotiation({
       noteLabel={`A note for ${client} (optional)`}
       readOnlyNotice={null}
       onClose={onClose}
-      headerActions={headerActions}
+      headerActions={actions}
       onSaveDraft={async (yours, note) => {
         await saveContractDraft(bookingId, {
           base_revision: contract.revision ?? 1,

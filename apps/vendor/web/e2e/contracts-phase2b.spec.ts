@@ -83,46 +83,35 @@ test.describe("contracts — Phase 2b (proposals)", () => {
 
     await page.goto("contracts/view/?id=c-1");
     await expect(page.getByRole("heading", { name: "Priya Mehta" })).toBeVisible();
+    await page.getByText("Show signed contract", { exact: true }).click();
     await expect(page.getByText("Uplighting")).toBeVisible();
     await expect(page.getByText("−$400.00")).toBeVisible();
-    await expect(page.getByText("Link emailed to priya@example.com")).toBeVisible();
+    const activity = page.getByRole("region", { name: "Activity" });
+    await expect(activity.getByRole("listitem")).toHaveCount(4);
+    await activity.getByRole("button", { name: "Show all (5)" }).click();
+    await expect(activity.getByText("Link emailed to priya@example.com")).toBeVisible();
     await expect(page.getByText("Your client opened it")).toBeVisible();
     await expect(page.getByText(/Reminded your client Final balance \(\$1,100\.00\) is due/)).toBeVisible();
-    await expect(page.getByText(/fingerprint/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Signature details" }).getByText(/fingerprint/)).toBeVisible();
 
-    await expect(page.getByText("Client says it's sent")).toBeVisible();
+    await expect(page.getByText("Client says it's sent", { exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: "Payment received" }).selectOption("i1");
     await page.getByRole("button", { name: "Confirm received" }).first().click();
     expect(api.requestsTo("POST", "/contracts/c-1/payments/i1/confirm")).toHaveLength(1);
     // Signed — nothing to edit or void.
     await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
   });
 
-  test("editing an unsigned contract sends the whole document back", async ({ page, api }) => {
+  test("a direct editor URL for a sent contract points to negotiation", async ({ page, api }) => {
     await loginAs(page, api);
     api.get("/vendors/me", mockVendorDetail());
-    api.get("/services", {
-      items: [{ service_id: "svc-1", vendor_id: "vendor-1", name: "Reception set", price: 1400, add_ons: [] }],
-      total: 1,
-      limit: 100,
-      offset: 0,
-    });
-    api.get("/contract-templates", { items: [], total: 0 });
     api.get("/contracts/c-1", contract());
-    api.patch("/contracts/c-1", contract({ revision: 2 }));
 
     await page.goto("contracts/new/?edit=c-1");
-    await expect(page.getByRole("heading", { name: "Edit contract" })).toBeVisible();
-    await page.locator("#discount").fill("300");
-    await page.getByRole("button", { name: "Put the difference on the last payment" }).click();
-    await page.getByRole("button", { name: "Save changes" }).click();
-
-    await expect(page).toHaveURL(/contracts\/view\/?\?id=c-1/);
-    const [call] = api.requestsTo("PATCH", "/contracts/c-1");
-    expect(call.body).toMatchObject({
-      discount_cents: 30000,
-      payment_schedule: [{ amount_cents: 50000 }, { amount_cents: 120000 }],
-      terms_clauses: [{ key: "cancel", title: "Cancellation" }],
-    });
+    await expect(page.getByRole("heading", { name: "Edit through negotiation" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open negotiation" })).toHaveAttribute("href", /contracts\/changes\/?\?id=c-1$/);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    expect(api.requestsTo("PATCH", "/contracts/c-1")).toHaveLength(0);
   });
 
   test("the client sees the plan and terms, and must sign the latest version", async ({ page, api }) => {
@@ -208,6 +197,7 @@ test.describe("contracts — Phase 2b (proposals)", () => {
 
     await page.goto("contracts/view/?id=c-1");
     // The contract reads as the client's copy does, sections numbered.
+    await page.getByText("Show signed contract", { exact: true }).click();
     await expect(page.getByText(/^\d\. What's included$/)).toBeVisible();
     await page.getByRole("button", { name: "Not received" }).click();
     expect(api.requestsTo("POST", "/contracts/c-1/payments/i1/not-received")).toHaveLength(1);

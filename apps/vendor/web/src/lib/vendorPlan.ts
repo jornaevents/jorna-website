@@ -233,7 +233,7 @@ export function paymentsSetup(status: StripeStatus | null): PaymentsSetup {
 }
 
 /** A booking that no longer counts toward anything. */
-export function isDeadVendorBooking(b: VendorBooking): boolean {
+export function isDeadVendorBooking(b: Pick<VendorBooking, "status" | "payment_status">): boolean {
   return (
     ["rejected", "cancelled"].includes(b.status) ||
     (b.payment_status ?? "unpaid") === "refunded"
@@ -364,7 +364,7 @@ export type ContractStatus =
  *  booking is agreed — a signed contract, or a marketplace booking accepted
  *  before contracts — and not dead. Mirrors the backend's document_service
  *  check (its DECISIONS #21), which has the last word. */
-export function canAttachDocument(b: VendorBooking): boolean {
+export function canAttachDocument(b: Pick<VendorBooking, "status" | "payment_status" | "contract_token" | "signed_at">): boolean {
   if (isDeadVendorBooking(b)) return false;
   if (b.contract_token) return Boolean(b.signed_at);
   return b.status === "approved" || b.status === "payment_confirmed";

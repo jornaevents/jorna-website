@@ -46,6 +46,7 @@ function ChangesInner() {
       <div className="mt-3 h-[min(60rem,calc(100dvh-8rem))] overflow-hidden rounded-2xl border border-card-edge shadow-[var(--shadow-card)]">
         <VendorNegotiation
           bookingId={id}
+          showWordingLink
           onDone={(message) => router.push(`/contracts/view?id=${id}&notice=${encodeURIComponent(message)}`)}
         />
       </div>
