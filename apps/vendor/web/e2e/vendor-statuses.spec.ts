@@ -68,13 +68,17 @@ test.describe("whose move", () => {
       ],
     });
     await page.goto("contracts/view/?id=c-1");
-    await expect(page.getByText("Asha Mehta asked for 2 changes — your turn")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Answer them" })).toBeVisible();
+    await expect(page.getByText("Asha Mehta asked for 2 changes.", { exact: true })).toBeVisible();
+    const answerChanges = page.getByRole("link", { name: "Answer changes", exact: true });
+    await expect(answerChanges).toBeVisible();
+    await expect(answerChanges).toHaveAttribute("href", /contracts\/changes\/?\?id=c-1$/);
     await expect(page.getByText("Your client asked for 2 changes")).toBeVisible();
     await expect(page.getByText("You accepted 1 and answered 1 other change")).toBeVisible();
     await expect(page.getByText(/You edited it/)).toHaveCount(0);
     await expect(page.getByText(/^Resent/)).toHaveCount(0);
     await expect(page.getByText("negotiation_sent")).toHaveCount(0);
+    await answerChanges.click();
+    await expect(page).toHaveURL(/contracts\/changes\/?\?id=c-1$/);
   });
 
   test("Overview counts money that needs the vendor, and a three-day event once", async ({ page, api }) => {
