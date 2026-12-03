@@ -3,7 +3,7 @@ import "@jorna/shared/styles/globals.css";
 import "./client-shell.css";
 import { AuthProvider } from "@/lib/auth";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ChromeGate } from "@/components/ChromeGate";
+import { ChromeGate, ONE_SCREEN } from "@/components/ChromeGate";
 import { SiteFooter } from "@jorna/shared/components/SiteFooter";
 import { PushRuntime } from "@/components/PushRuntime";
 import { SentryRuntime } from "@jorna/shared/components/SentryRuntime";
@@ -57,8 +57,10 @@ export default function RootLayout({
               <SiteHeader />
             </ChromeGate>
             <main className="flex-1">{children}</main>
-            <ChromeGate>
+            <ChromeGate alsoHideOn={ONE_SCREEN}>
               <SiteFooter />
+            </ChromeGate>
+            <ChromeGate>
               <MobileTabBar />
             </ChromeGate>
           </VendorAccountGate>

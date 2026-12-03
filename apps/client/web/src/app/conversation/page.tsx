@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { InquiryCard } from "@jorna/shared/components/InquiryCard";
 import { InquiryRequestCard } from "@jorna/shared/components/InquiryRequestCard";
@@ -131,8 +131,14 @@ function ConversationInner() {
   // The vendor's packages, for the price's default unit (packageInChat).
   const [packages, setPackages] = useState<Parameters<typeof packageInChat>[1]>([]);
 
-  const bottomRef = useRef<HTMLDivElement>(null);
+  // The message pane is the only thing on this page that scrolls (the page
+  // itself is sized to the screen), so "go to the newest" moves the pane and
+  // never the window. scrollIntoView used to move both, every poll.
+  const paneRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
+  // Which thread the pane has already been opened at the bottom of.
+  const openedRef = useRef<string | null>(null);
+  const [newBelow, setNewBelow] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -142,10 +148,19 @@ function ConversationInner() {
 
   // Merge a message in by id — the socket echo, the POST response, and the poll
   // all converge on the same message_id without duplicating.
+  // A poll that brings nothing new or changed hands back the same array, so
+  // it re-renders nothing — and moves nothing.
   const upsert = useCallback((incoming: GroupMessage | GroupMessage[]) => {
     setMessages((prev) => {
       const byId = new Map(prev.map((m) => [m.message_id, m]));
-      for (const m of Array.isArray(incoming) ? incoming : [incoming]) byId.set(m.message_id, m);
+      let changed = false;
+      for (const m of Array.isArray(incoming) ? incoming : [incoming]) {
+        const had = byId.get(m.message_id);
+        if (had && JSON.stringify(had) === JSON.stringify(m)) continue;
+        byId.set(m.message_id, m);
+        changed = true;
+      }
+      if (!changed) return prev;
       return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
     });
   }, []);
@@ -202,11 +217,52 @@ function ConversationInner() {
     };
   }, [conversationId, user, loadMessages, upsert]);
 
-  // Autoscroll only if the user is already near the bottom (don't yank them up
-  // from reading history).
+  // Go to the newest message only for a reason: once when the thread opens,
+  // after you send, or when one arrives while you're already at the bottom.
+  // Reading further up, a new message shows a pill instead of yanking you down.
+  const lastMessage = messages.at(-1);
+  const lastId = lastMessage?.message_id ?? null;
+  const lastMine = Boolean(user && lastMessage?.sender_id === user.user_id);
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (!pane || !lastId || !conversationId) return;
+    if (openedRef.current !== conversationId) {
+      openedRef.current = conversationId;
+      pane.scrollTop = pane.scrollHeight;
+      atBottomRef.current = true;
+      return;
+    }
+    if (atBottomRef.current || lastMine) {
+      pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
+      atBottomRef.current = true;
+    } else {
+      requestAnimationFrame(() => setNewBelow(true));
+    }
+  }, [lastId, lastMine, conversationId, loading]);
+
+  // Things above or inside the pane change its size after it opens — the
+  // inquiry strip once the thread's details load, a card filling in, the
+  // propose form. At the bottom, stay at the bottom through those.
+  const hasMessages = messages.length > 0;
   useEffect(() => {
-    if (atBottomRef.current) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const pane = paneRef.current;
+    if (!pane || typeof ResizeObserver === "undefined") return;
+    const pin = () => {
+      if (atBottomRef.current) pane.scrollTop = pane.scrollHeight;
+    };
+    const observer = new ResizeObserver(pin);
+    observer.observe(pane);
+    if (pane.firstElementChild) observer.observe(pane.firstElementChild);
+    return () => observer.disconnect();
+  }, [loading, hasMessages]);
+
+  function toNewest() {
+    const pane = paneRef.current;
+    if (!pane) return;
+    pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
+    atBottomRef.current = true;
+    setNewBelow(false);
+  }
 
   async function send() {
     const content = draft.trim();
@@ -268,23 +324,32 @@ function ConversationInner() {
     null;
 
   return (
+    // Exactly one screen tall (client-shell.css's --chat-height), so the
+    // window never scrolls here: the header, this thread's title and the
+    // composer stay put and only the messages move.
     <div
-      className={`mx-auto grid w-[min(1080px,100%-2rem)] gap-5 py-4 ${
+      className={`mx-auto grid h-[var(--chat-height)] w-[min(1080px,100%-2rem)] gap-x-5 py-3 ${
         sidebarVendor ? "lg:grid-cols-[minmax(0,1fr)_19rem]" : "max-w-[680px]"
-      }`}
+      } ${showDetails ? "grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)]"}`}
     >
     {sidebarVendor ? (
-      // On a phone it's behind Details, above the thread.
-      <div className={`order-first lg:order-none lg:col-start-2 lg:row-start-1 ${showDetails ? "" : "max-lg:hidden"}`}>
+      // Beside the thread on a wide screen. On a phone it's behind Details,
+      // under the thread's header in place of the messages — not above the
+      // header, which pushed the chat down a page that can't scroll.
+      <div
+        className={`min-h-0 overflow-y-auto max-lg:row-start-2 lg:col-start-2 lg:row-start-1 ${
+          showDetails ? "" : "max-lg:hidden"
+        }`}
+      >
         <ChatSidebar vendorId={sidebarVendor} bookingId={sidebarBooking} lastStep={lastStep} />
       </div>
     ) : null}
-    <div className="flex h-[calc(100vh-8rem)] min-w-0 flex-col lg:col-start-1 lg:row-start-1">
+    <div className="flex min-h-0 min-w-0 flex-col max-lg:row-start-1 lg:col-start-1 lg:row-start-1">
       {/* A header. There wasn't one — a back link and a Live dot, and nothing
           saying whose chat you were in. Survivable when every chat was one
           plan's group; not once a client has a thread per vendor and a question
           they asked a fortnight ago. */}
-      <div className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+      <div className="flex shrink-0 flex-col gap-2 pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <Link href="/messages" className="text-sm text-ink-soft hover:text-ink">
             ← Messages
@@ -342,8 +407,9 @@ function ConversationInner() {
         </div>
       </div>
 
+      <div className={`flex min-h-0 flex-1 flex-col ${showDetails ? "max-lg:hidden" : ""}`}>
       {needsInquiry ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-card px-4 py-3">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-card px-4 py-3">
           <p className="text-sm text-ink-soft">
             Ready to book? Send {vendorName} your event details so they can send you a contract.
           </p>
@@ -357,12 +423,16 @@ function ConversationInner() {
         </div>
       ) : null}
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        className="flex-1 overflow-y-auto rounded-2xl border border-card-edge bg-panel p-4"
+        ref={paneRef}
+        data-testid="message-pane"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-card-edge bg-panel p-4"
         onScroll={(e) => {
           const el = e.currentTarget;
           atBottomRef.current =
             el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          if (atBottomRef.current && newBelow) setNewBelow(false);
         }}
       >
         {messages.length === 0 ? (
@@ -461,9 +531,18 @@ function ConversationInner() {
                 </div>
               );
             })}
-            <div ref={bottomRef} />
           </div>
         )}
+      </div>
+      {newBelow ? (
+        <button
+          type="button"
+          onClick={toNewest}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-maroon px-4 py-1.5 text-xs font-semibold text-ground shadow-lg hover:brightness-110 dark:bg-gold dark:text-[#2A0C19]"
+        >
+          New messages ↓
+        </button>
+      ) : null}
       </div>
 
       {error ? (
@@ -475,7 +554,7 @@ function ConversationInner() {
           e.preventDefault();
           void send();
         }}
-        className="mt-3 flex items-end gap-2"
+        className="mt-3 flex shrink-0 items-end gap-2"
       >
         <textarea
           value={draft}
@@ -500,7 +579,8 @@ function ConversationInner() {
       </form>
       {sidebarVendor ? (
         proposing ? (
-          <div className="mt-3">
+          // Capped, so an open form can't squeeze the messages to nothing.
+          <div className="mt-3 max-h-[45%] shrink-0 overflow-y-auto">
             <ProposeDetailForm
               addons={addons}
               pkg={packageInChat(messages, packages)}
@@ -513,7 +593,7 @@ function ConversationInner() {
             />
           </div>
         ) : (
-          <button type="button" onClick={openPropose} className="mt-2 text-sm font-semibold text-gold hover:underline">
+          <button type="button" onClick={openPropose} className="mt-2 shrink-0 self-start text-sm font-semibold text-gold hover:underline">
             Propose a detail
           </button>
         )
@@ -521,8 +601,9 @@ function ConversationInner() {
       {/* Contracts arrive here as cards (backend DECISIONS #48); what they
           say is settled on the contract and in the event, not by message. */}
       {sidebarBooking ? (
-        <p className="mt-2 text-center text-xs text-ink-faint">Review prices and changes in your contract.</p>
+        <p className="mt-2 shrink-0 text-center text-xs text-ink-faint">Review prices and changes in your contract.</p>
       ) : null}
+      </div>
     </div>
     {inquiring && sidebarVendor ? (
       <InquirySheet
