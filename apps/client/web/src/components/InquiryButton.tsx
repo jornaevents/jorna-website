@@ -46,11 +46,14 @@ export function InquirySheet({
   agreed,
   onSent,
   onClose,
+  eventId,
 }: {
   vendorId: string;
   vendorName: string;
   prefill?: InquiryPrefill;
   agreed?: AgreedPrefill | null;
+  /** The event of the chat it's opened from (backend DECISIONS #61). */
+  eventId?: string | null;
   onSent?: (conversationId: string | null) => void;
   onClose: () => void;
 }) {
@@ -75,7 +78,7 @@ export function InquirySheet({
           </button>
         </div>
         <div className="relative p-4 sm:p-5">
-          <InquiryForm vendorId={vendorId} vendorName={vendorName} prefill={prefill} agreed={agreed} onSent={onSent} />
+          <InquiryForm vendorId={vendorId} vendorName={vendorName} prefill={prefill} agreed={agreed} onSent={onSent} eventId={eventId} />
         </div>
       </Card>
     </div>

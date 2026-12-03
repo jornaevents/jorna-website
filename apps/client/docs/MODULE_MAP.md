@@ -96,7 +96,10 @@ always "none, verify manually" until a test runner is added.
 
 - **Responsible for:** client↔vendor chat (pre-booking questions and
   in-booking threads), price negotiation, and date-change requests.
-- **Code:** `web/src/lib/chat.ts`, `web/src/app/messages/`, `conversation/`
+- **Code:** `web/src/lib/chat.ts`, `web/src/app/messages/` (events →
+  categories → the list beside the open chat; grouping rules in
+  `web/src/lib/messagesInbox.ts`), `web/src/components/ConversationThread.tsx`
+  (one chat; `conversation/` only redirects to it)
   (each vendor chat's label from the backend's `label`, shown with
   `@jorna/shared`'s `lib/messageLabels` and `StatusPill`),
   `web/src/components/AskVendor.tsx`, `InquiryForm.tsx` + `InquiryButton.tsx` and

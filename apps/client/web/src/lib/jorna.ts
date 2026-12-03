@@ -663,6 +663,9 @@ export interface InquiryInput {
   /** "HH:MM", both or neither (backend DECISIONS #58). */
   time_start?: string;
   time_end?: string;
+  /** Which of the client's events it's for, or null for none yet (backend
+   *  DECISIONS #61): picks the thread it goes to. */
+  event_id?: string | null;
 }
 
 export interface InquiryReply {

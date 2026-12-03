@@ -45,8 +45,14 @@ const INBOX = [
   },
 ];
 
+// A chat's row in the Messages list (a button since the list sits beside
+// the open chat, 2026-12-03).
 function row(page: import("@playwright/test").Page, name: string) {
-  return page.getByRole("link").filter({ hasText: name });
+  return page.getByRole("navigation", { name: /conversations$/ }).getByRole("button").filter({ hasText: name });
+}
+
+function thread(page: import("@playwright/test").Page) {
+  return page.getByRole("region", { name: /^Chat with/ });
 }
 
 function messages(items: unknown[] = []) {
@@ -116,15 +122,14 @@ test.describe("labels on the client's chats (/messages)", () => {
     expect(await colours()).toEqual(light);
   });
 
-  test("the list keeps its filters; labels add no tabs", async ({ page, api }) => {
+  test("labels add no tabs or filters: the list is grouped by event instead", async ({ page, api }) => {
     await loginAs(page, api);
     mockInbox(api);
     await page.goto("messages");
 
-    await expect(page.getByRole("button", { name: /^All · 7$/ })).toBeVisible();
-    await page.getByRole("button", { name: /^Vendors · 6$/ }).click();
-    await expect(row(page, "Wedding weekend")).toHaveCount(0);
     await expect(row(page, "Dhol Brothers").getByText("Negotiation", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^All · / })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Vendors · / })).toHaveCount(0);
   });
 });
 
@@ -137,8 +142,8 @@ test.describe("the label in a chat's header (/conversation)", () => {
     await page.goto("conversation/?id=c-neg");
 
     await expect(page.getByRole("heading", { name: "Dhol Brothers" })).toBeVisible();
-    await expect(page.getByText("Negotiation", { exact: true })).toBeVisible();
-    await expect(page.getByText("Baraat Dhol", { exact: true })).toBeVisible();
+    await expect(thread(page).getByText("Negotiation", { exact: true })).toBeVisible();
+    await expect(thread(page).getByText("Baraat Dhol", { exact: true })).toBeVisible();
   });
 
   test("a chat with nothing to label shows none", async ({ page, api }) => {
@@ -149,9 +154,9 @@ test.describe("the label in a chat's header (/conversation)", () => {
     await page.goto("conversation/?id=c-none");
 
     await expect(page.getByRole("heading", { name: "DJ Raj" })).toBeVisible();
-    await expect(page.getByText("Just the two of you")).toBeVisible();
+    await expect(thread(page).getByText("Just the two of you")).toBeVisible();
     for (const text of ["Inquiry", "Negotiation", "Booked", "Closed"]) {
-      await expect(page.getByText(text, { exact: true })).toHaveCount(0);
+      await expect(thread(page).getByText(text, { exact: true })).toHaveCount(0);
     }
   });
 
@@ -163,7 +168,7 @@ test.describe("the label in a chat's header (/conversation)", () => {
     let items: unknown[] = [];
     api.get("/conversations/c-inq/messages", () => messages(items));
     await page.goto("conversation/?id=c-inq");
-    await expect(page.getByText("Inquiry", { exact: true })).toBeVisible();
+    await expect(thread(page).getByText("Inquiry", { exact: true })).toBeVisible();
 
     // The vendor sends the contract: a system line arrives on the next poll,
     // and the chat now reads Negotiation.
@@ -174,8 +179,8 @@ test.describe("the label in a chat's header (/conversation)", () => {
       meta: { booking_id: "b-inquiry" },
     }];
     await expect(page.getByText("Lens and Light Studio sent you a contract.")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText("Negotiation", { exact: true })).toBeVisible();
-    await expect(page.getByText("Inquiry", { exact: true })).toHaveCount(0);
+    await expect(thread(page).getByText("Negotiation", { exact: true })).toBeVisible();
+    await expect(thread(page).getByText("Inquiry", { exact: true })).toHaveCount(0);
   });
 
   test("a plain text message doesn't re-read the header", async ({ page, api }) => {
@@ -189,7 +194,7 @@ test.describe("the label in a chat's header (/conversation)", () => {
     let items: unknown[] = [];
     api.get("/conversations/c-inq/messages", () => messages(items));
     await page.goto("conversation/?id=c-inq");
-    await expect(page.getByText("Inquiry", { exact: true })).toBeVisible();
+    await expect(thread(page).getByText("Inquiry", { exact: true })).toBeVisible();
     const before = reads;
 
     items = [{

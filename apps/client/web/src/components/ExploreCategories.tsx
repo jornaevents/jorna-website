@@ -46,9 +46,24 @@ const ICONS: Record<string, ReactNode> = {
   ),
   venue: <path d="M4 21V9l8-6 8 6v12M2 21h20M9 21v-7h6v7" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  chat: <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" />,
 };
 
-function Icon({ name }: { name: string }) {
+/** The icon for a category by its label — Messages' category tiles, which
+ *  get labels from the vendor's or package's category, not tile keys. */
+export function iconForCategory(label: string): string {
+  const l = label.toLowerCase();
+  if (/photo|video|film/.test(l)) return "camera";
+  if (/cater|food|drink|bar|cake|dessert|chef/.test(l)) return "catering";
+  if (/dj|music|band|dhol|entertain/.test(l)) return "music";
+  if (/decor|flor|flower|light/.test(l)) return "decor";
+  if (/mehndi|henna/.test(l)) return "mehndi";
+  if (/makeup|beauty|hair/.test(l)) return "makeup";
+  if (/venue|hall|banquet/.test(l)) return "venue";
+  return "chat";
+}
+
+export function CategoryIcon({ name }: { name: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -125,7 +140,7 @@ export function CategoryTiles({
               className={tileClass(active)}
             >
               <span className={active ? "" : "text-gold"}>
-                <Icon name={t.icon} />
+                <CategoryIcon name={t.icon} />
               </span>
               <span className="line-clamp-2 w-full">{t.label}</span>
             </button>
@@ -139,7 +154,7 @@ export function CategoryTiles({
           className={tileClass(more)}
         >
           <span className={more ? "" : "text-gold"}>
-            <Icon name="plus" />
+            <CategoryIcon name="plus" />
           </span>
           <span className="line-clamp-2 w-full">{more ? labelOf(taxonomy, pick) : "More"}</span>
         </button>

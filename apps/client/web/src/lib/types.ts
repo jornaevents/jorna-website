@@ -1042,6 +1042,15 @@ export interface ConversationSummary {
    *  #54). Until then the vendor can't send a contract, so the chat offers
    *  the form. Absent from an older backend. */
   has_inquiry?: boolean;
+  /** Which of the client's events this chat is about, and what kind of
+   *  vendor it's with (backend DECISIONS #61) — what Messages groups by.
+   *  Null with no event; absent from an older backend. */
+  event_id?: string | null;
+  event_name?: string | null;
+  event_date?: string | null;
+  event_date_end?: string | null;
+  event_location?: string | null;
+  vendor_category?: string | null;
   last_message?: {
     message_id?: string;
     content?: string | null;

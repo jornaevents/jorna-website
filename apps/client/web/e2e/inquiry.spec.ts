@@ -64,6 +64,8 @@ test.describe("inquiry form", () => {
       guest_count: 180,
       note: "Looking for sangeet coverage in Edison.",
       website: "",
+      // No events: not for one yet (backend DECISIONS #61).
+      event_id: null,
     });
   });
 
@@ -78,8 +80,9 @@ test.describe("inquiry form", () => {
 
     await page.goto("inquire/?vendor=vendor-1");
     const picker = page.getByLabel("Which event is this for?");
-    // A past event isn't offered.
-    await expect(picker.locator("option")).toHaveText(["Pick one of your events, or fill it in below", "Meera's Sangeet"]);
+    // A past event isn't offered, and their only upcoming one is picked.
+    await expect(picker.locator("option")).toHaveText(["Not for an event yet", "Meera's Sangeet"]);
+    await expect(picker).toHaveValue("ev-1");
     await picker.selectOption("ev-1");
     await expect(page.getByLabel("Event date")).toHaveValue("May 14, 2027");
     await expect(page.getByLabel("What's the event?")).toHaveValue("Sangeet");
@@ -103,7 +106,9 @@ test.describe("inquiry form", () => {
 
     await expect(page.getByRole("status")).toContainText("Arjun Kapoor will reply in your messages");
     const [sent] = api.requestsTo("POST", "/vendors/vendor-1/inquiries");
-    expect(sent.body).toMatchObject({ event_date_iso: DATE, guest_count: 180, time_start: "16:00", time_end: "22:30" });
+    expect(sent.body).toMatchObject({
+      event_date_iso: DATE, guest_count: 180, time_start: "16:00", time_end: "22:30", event_id: "ev-1",
+    });
   });
 
   test("with several packages one has to be picked, and a date, the event and a place given", async ({ page, api }) => {

@@ -77,6 +77,7 @@ test.describe("contracts in the chat", () => {
     };
     api.get("/conversations/c1/messages", { items: [card], total: 1, limit: 100, offset: 0 });
     await page.goto("conversation/?id=c1");
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await expect(page.getByText(/they're answering your changes/)).toBeVisible();
 
     api.get("/guest-bookings/tok-9", { ...CONTRACT, revision: 2, sign_blockers: [], negotiation: { waiting_client: 1 } });
@@ -144,8 +145,7 @@ test.describe("contracts in the chat", () => {
     api.get("/bookings/b9", { contract_token: "tok" });
     api.get("/guest-bookings/tok", { ...CONTRACT, payment_method: "manual" });
     await page.goto("conversation/?id=c1");
-    const details = page.getByRole("button", { name: "Details", exact: true });
-    if (await details.isVisible()) await details.click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await expect(page.getByText("Payment method: Pay vendor directly")).toBeVisible();
   });
 
