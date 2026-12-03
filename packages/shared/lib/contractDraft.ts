@@ -8,6 +8,8 @@
 // the problem while typing instead of after pressing Send.
 
 import { locationProblem } from "./address";
+import { daysBetweenInclusive, hoursBetween } from "./pricing";
+import { priceUnitKind } from "./priceUnits";
 import type {
   BlockType,
   Clause,
@@ -39,6 +41,8 @@ export interface PackageSource {
   add_ons?: { id?: string; name: string; price: number; price_unit: string }[] | null;
   /** "Hours included" on the package (backend 0063). */
   included_hours?: number | null;
+  /** The package's own overtime rate, where it sets one. */
+  overtime_rate_cents?: number | null;
 }
 
 /** The vendor's saved default clauses. */
@@ -179,10 +183,61 @@ function lineUnit(unit: string | null | undefined): LineUnit {
   return unit === "person" || unit === "hour" || unit === "day" ? unit : unit === "event" || !unit ? "event" : "item";
 }
 
-export function packageLine(service: PackageSource): LineDraft {
+/** What the draft says about the function, for pricing a package line. */
+export interface LineQuantities {
+  guests?: number | null;
+  hours?: number | null;
+  days?: number | null;
+}
+
+/** The quantities the draft's own date, times and guest count give. */
+export function draftQuantities(draft: Pick<Draft, "guestCount" | "timeStart" | "timeEnd" | "dateIso" | "dateEnd" | "multiDay">): LineQuantities {
+  const guests = Number(draft.guestCount);
+  return {
+    guests: Number.isFinite(guests) && guests > 0 ? guests : null,
+    hours: hoursBetween(draft.timeStart, draft.timeEnd),
+    days: draft.dateIso ? daysBetweenInclusive(draft.dateIso, draft.multiDay ? draft.dateEnd : null) : null,
+  };
+}
+
+/** A number as the quantity field shows it: "5", "5.5". */
+function qtyText(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+/**
+ * The package's line, priced the way the backend's pricer prices one
+ * function (server/app/services/pricing.py): per hour by the draft's hours,
+ * per person by its guests, per day by its days. A quantity the draft
+ * doesn't give yet starts blank for the vendor to fill in, never at 1 — a
+ * per-hour package used to start at one hour.
+ *
+ * A per-hour package with included hours sells at least those hours. Hours
+ * beyond them at a different overtime rate are a second line (packageLines).
+ */
+export function packageLine(service: PackageSource, q: LineQuantities = {}): LineDraft {
   // The hours the package includes are part of what's sold, so they go in
   // the contract with it (the backend keeps the line's description).
   const hours = service.included_hours || null;
+  const kind = priceUnitKind(service.price_unit);
+  let quantity = "1";
+  if (kind === "hour") {
+    const worked = q.hours && q.hours > 0 ? q.hours : null;
+    if (hours) {
+      // The base, plus extra hours at the hourly rate when there's no
+      // separate overtime rate (then it's one line at the same rate).
+      const billed = worked && !overtimeCents(service) ? Math.max(worked, hours) : hours;
+      quantity = qtyText(billed);
+    } else {
+      quantity = worked ? qtyText(worked) : "";
+    }
+  } else if (kind === "person") {
+    quantity = q.guests && q.guests > 0 ? String(q.guests) : "";
+  } else if (kind === "day") {
+    quantity = q.days && q.days > 0 ? String(q.days) : "";
+  } else if (kind === "performer") {
+    quantity = "";
+  }
   return {
     key: newKey(),
     kind: "package",
@@ -191,9 +246,40 @@ export function packageLine(service: PackageSource): LineDraft {
     name: service.name,
     unit: lineUnit(service.price_unit),
     price: service.price.toString(),
-    quantity: "1",
+    quantity,
     ...(hours ? { description: `${hours} hour${hours === 1 ? "" : "s"} included` } : {}),
   };
+}
+
+function overtimeCents(service: PackageSource): number | null {
+  const c = service.overtime_rate_cents;
+  return c != null && c > 0 && c !== Math.round(service.price * 100) ? c : null;
+}
+
+/**
+ * The lines a package adds to a contract: its own line, and, for a per-hour
+ * package with included hours and its own overtime rate, the hours the
+ * draft runs past those at that rate.
+ */
+export function packageLines(service: PackageSource, q: LineQuantities = {}): LineDraft[] {
+  const line = packageLine(service, q);
+  const included = service.included_hours || 0;
+  const overtime = overtimeCents(service);
+  const extra = q.hours && included ? q.hours - included : 0;
+  if (priceUnitKind(service.price_unit) !== "hour" || !overtime || extra <= 0) return [line];
+  return [
+    line,
+    {
+      key: newKey(),
+      kind: "custom",
+      serviceId: null,
+      addonId: null,
+      name: `Extra hours (${service.name})`,
+      unit: "hour",
+      price: (overtime / 100).toString(),
+      quantity: qtyText(extra),
+    },
+  ];
 }
 
 export function addonLine(service: PackageSource, addonId: string): LineDraft | null {
