@@ -35,5 +35,5 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(self), camera=(), microphone=(), usb=(), payment=()
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(self), usb=(), payment=()
   Strict-Transport-Security: max-age=63072000; includeSubDomains
