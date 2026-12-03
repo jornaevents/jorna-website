@@ -28,6 +28,7 @@ import {
   type CallSignal,
 } from "../../lib/calls";
 import { CallSession, getMicrophone, type ConnectionState } from "../../lib/callSession";
+import { CallRecorder } from "../../lib/callRecorder";
 
 export type CallPhase =
   | "idle"
@@ -98,6 +99,8 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   const peerRef = useRef("");
   const session = useRef<CallSession | null>(null);
   const socket = useRef<{ close: () => void } | null>(null);
+  // Your own side of a recorded call (backend DECISIONS #63).
+  const recorder = useRef<CallRecorder | null>(null);
   // Signals that arrive before the session exists (the offer can beat the
   // answer's reply back to us).
   const early = useRef<CallSignal[]>([]);
@@ -110,6 +113,11 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
 
   const finish = useCallback(
     (message: string | null) => {
+      // Stopped before the microphone is, so its last piece goes up marked
+      // final; the upload finishes on its own after the call screen closes.
+      const rec = recorder.current;
+      recorder.current = null;
+      if (rec) void rec.stop();
       session.current?.close();
       session.current = null;
       socket.current?.close();
@@ -141,6 +149,14 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
       if (state === "connected" && phaseRef.current !== "live") {
         setPhase("live");
         setLiveSince(Date.now());
+        const c = callRef.current;
+        if (c?.recording && session.current && !recorder.current) {
+          const rec = new CallRecorder(c.call_id);
+          recorder.current = rec;
+          // A browser that can't record still says its side is done, so
+          // the transcript doesn't wait on it.
+          if (!rec.start(session.current.local)) void rec.stop();
+        }
       } else if (state === "failed") {
         const c = callRef.current;
         if (c) void endCall(c.call_id).catch(() => {});
