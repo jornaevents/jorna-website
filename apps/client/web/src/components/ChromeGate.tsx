@@ -8,7 +8,11 @@ import type { ReactNode } from "react";
 
 const OWN_CHROME = ["/login", "/verify-email"];
 
-export function ChromeGate({ children }: { children: ReactNode }) {
+/** Pages sized to exactly one screen (a chat): a footer below them is only
+ *  something for the window to scroll to. */
+export const ONE_SCREEN = ["/conversation"];
+
+export function ChromeGate({ children, alsoHideOn = [] }: { children: ReactNode; alsoHideOn?: string[] }) {
   const path = usePathname()?.replace(/\/$/, "") || "/";
-  return OWN_CHROME.includes(path) ? null : <>{children}</>;
+  return OWN_CHROME.includes(path) || alsoHideOn.includes(path) ? null : <>{children}</>;
 }

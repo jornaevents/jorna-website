@@ -35,3 +35,23 @@ html.client-app {
     opacity: 1;
   }
 }
+
+/*
+  The height a chat gets: the screen, less the site header above it (60px +
+  its border on a phone, 76px + border from desk: up) and the phone's tab bar
+  below it (MobileTabBar's spacer). Chat pages size to exactly this so the
+  window itself never scrolls and the composer is never under the tab bar.
+  The media query is desk: from packages/shared's globals.css, spelled out
+  since a custom variant doesn't reach this file.
+*/
+html.client-app {
+  --chat-top: 61px;
+  --chat-bottom: calc(72px + env(safe-area-inset-bottom));
+  --chat-height: calc(100dvh - var(--chat-top) - var(--chat-bottom));
+}
+@media (min-width: 768px) and (any-pointer: fine), (min-width: 1024px) {
+  html.client-app {
+    --chat-top: 77px;
+    --chat-bottom: 0px;
+  }
+}
