@@ -49,6 +49,8 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         NEXT_PUBLIC_API_BASE_URL: MOCK_API_BASE,
+        // Calls, and the contract editor's From your calls (e2e/from-the-call).
+        NEXT_PUBLIC_CALLS_ENABLED: "true",
       },
     },
     {

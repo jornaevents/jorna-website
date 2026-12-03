@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { emptyDraft, packageLine, type Draft } from "@jorna/shared/lib/contractDraft";
+import { agreedPatch, findingLabel, findingPatch, type CallFinding } from "./callFindings";
+import type { ServiceItem } from "./types";
+
+const WEEKEND = {
+  service_id: "pkg-weekend", name: "Full Weekend", price: 5450, price_unit: "event", included_hours: 8, status: "active",
+  add_ons: [{ id: "addon-album", name: "Heirloom album", price: 650, price_unit: "event" }],
+} as unknown as ServiceItem;
+const DAY = { service_id: "pkg-day", name: "Wedding Day", price: 3200, price_unit: "event", status: "active", add_ons: [] } as unknown as ServiceItem;
+const SERVICES = [WEEKEND, DAY];
+
+function f(field: CallFinding["field"], value: string, extra: Partial<CallFinding> = {}): CallFinding {
+  return { finding_id: `${field}-${value}`, field, value, ref_id: null, status: "agreed", said_by: "both", lines: [], ...extra };
+}
+
+function withPackage(service = WEEKEND): Draft {
+  return { ...emptyDraft(), lines: [packageLine(service)] };
+}
+
+describe("findingLabel", () => {
+  it("reads like the contract", () => {
+    expect(findingLabel(f("times", "16:00-22:30"))).toBe("4:00 PM – 10:30 PM");
+    expect(findingLabel(f("price", "5000/event"))).toBe("$5,000 per event");
+    expect(findingLabel(f("price", "85/person"))).toBe("$85 per person");
+    expect(findingLabel(f("guests", "150"))).toBe("150 guests");
+    expect(findingLabel(f("deposit", "30"))).toBe("30% deposit");
+    expect(findingLabel(f("cancellation_days", "30"))).toBe("Cancel up to 30 days before");
+  });
+});
+
+describe("findingPatch", () => {
+  it("uses Mentioned in chat's rules for the kinds it knows", () => {
+    expect(findingPatch(f("date", "2027-05-22"), emptyDraft(), SERVICES)).toEqual({ dateIso: "2027-05-22" });
+    expect(findingPatch(f("times", "16:00-22:00"), emptyDraft(), SERVICES)).toEqual({ timeStart: "16:00", timeEnd: "22:00" });
+    expect(findingPatch(f("guests", "150"), emptyDraft(), SERVICES)).toEqual({ guestCount: "150" });
+    const addon = findingPatch(f("addon", "Heirloom album", { ref_id: "addon-album" }), withPackage(), SERVICES);
+    expect(addon?.lines?.some((l) => l.addonId === "addon-album")).toBe(true);
+    const price = findingPatch(f("price", "5000/event", { ref_id: "pkg-weekend" }), withPackage(), SERVICES);
+    expect(price?.lines?.[0].price).toBe("5000");
+  });
+
+  it("swaps the package, keeping its place on the contract", () => {
+    const draft = withPackage(DAY);
+    const patch = findingPatch(f("package", "Full Weekend", { ref_id: "pkg-weekend" }), draft, SERVICES);
+    expect(patch?.lines?.[0].serviceId).toBe("pkg-weekend");
+    expect(patch?.lines?.[0].key).toBe(draft.lines[0].key);
+    expect(findingPatch(f("package", "Full Weekend", { ref_id: "pkg-weekend" }), withPackage(), SERVICES)).toBeNull();
+    expect(findingPatch(f("package", "Gone", { ref_id: "pkg-gone" }), draft, SERVICES)).toBeNull();
+  });
+
+  it("sets the newer fields, and leaves what's already so", () => {
+    expect(findingPatch(f("end_date", "2027-05-24"), emptyDraft(), SERVICES)).toEqual({ multiDay: true, dateEnd: "2027-05-24" });
+    expect(findingPatch(f("location", "The Marigold, Edison NJ"), emptyDraft(), SERVICES)).toEqual({ location: "The Marigold, Edison NJ" });
+    expect(findingPatch(f("cancellation_days", "30"), emptyDraft(), SERVICES)).toEqual({ cancellationDays: "30" });
+    expect(findingPatch(f("overtime_rate", "200"), emptyDraft(), SERVICES)).toEqual({ overtimeRate: "200" });
+    expect(findingPatch(f("location", "Here"), { ...emptyDraft(), location: "Here" }, SERVICES)).toBeNull();
+  });
+
+  it("turns a deposit into a deposit and balance schedule for the total", () => {
+    const patch = findingPatch(f("deposit", "30"), withPackage(), SERVICES);
+    expect(patch?.schedule?.map((p) => [p.label, p.amount])).toEqual([
+      ["Deposit", "1635"],
+      ["Final balance", "3815"],
+    ]);
+  });
+
+  it("never applies a turned-down value or a special request", () => {
+    expect(findingPatch(f("guests", "200", { status: "turned_down" }), emptyDraft(), SERVICES)).toBeNull();
+    expect(findingPatch(f("special_request", "Vegetarian menu"), emptyDraft(), SERVICES)).toBeNull();
+  });
+});
+
+describe("agreedPatch", () => {
+  it("applies only the agreed findings, each on top of the last", () => {
+    const result = agreedPatch(
+      [
+        f("package", "Full Weekend", { ref_id: "pkg-weekend" }),
+        f("addon", "Heirloom album", { ref_id: "addon-album" }),
+        f("guests", "150"),
+        f("date", "2027-06-01", { status: "proposed_by_client" }),
+      ],
+      withPackage(DAY),
+      SERVICES,
+    );
+    expect(result?.used.map((x) => x.field)).toEqual(["package", "addon", "guests"]);
+    expect(result?.patch.guestCount).toBe("150");
+    expect(result?.patch.lines?.map((l) => l.serviceId ?? l.addonId)).toEqual(["pkg-weekend", "pkg-weekend"]);
+    expect(result?.patch.lines?.[1].addonId).toBe("addon-album");
+    expect(result?.patch.dateIso).toBeUndefined();
+    expect(agreedPatch([f("guests", "150", { status: "unresolved" })], emptyDraft(), SERVICES)).toBeNull();
+  });
+});

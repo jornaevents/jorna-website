@@ -41,6 +41,7 @@ import {
   getContractProposals,
   getConversation,
   getConversationMessages,
+  getCallFindings,
   proposeFromRequest,
   requestInquiryForm,
   sendContract,
@@ -114,6 +115,9 @@ import { smallButton, todayIso } from "@/components/contract-editor/shared";
 import { MentionedInChat } from "@/components/contract-editor/MentionedInChat";
 import { findMentions, readSinceInquiry, type ChatMessage } from "@/lib/chatMentions";
 import { mentionPatch } from "@/lib/mentionUse";
+import { FromTheCall } from "@/components/contract-editor/FromTheCall";
+import { findingPatch, agreedPatch, type CallFindings } from "@/lib/callFindings";
+import { CALLS_ENABLED } from "@jorna/shared/lib/flags";
 import { hasSpecialRequests, specialRequestsClause } from "@/lib/specialRequests";
 import { SPECIAL_REQUESTS_ENABLED } from "@jorna/shared/lib/flags";
 
@@ -576,6 +580,22 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
       cancelled = true;
     };
   }, [chatId, isTemplate, user]);
+
+  // What the chat's calls said (voice calls step 6), kept with the chat it's for.
+  const [callFindings, setCallFindings] = useState<{ conversationId: string; data: CallFindings } | null>(null);
+  useEffect(() => {
+    if (!CALLS_ENABLED || !chatId || isTemplate || !user) return;
+    let cancelled = false;
+    getCallFindings(chatId)
+      .then((data) => !cancelled && setCallFindings({ conversationId: chatId, data }))
+      .catch(() => {
+        /* no calls, or calls are off: the editor works the same */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId, isTemplate, user]);
+  const fromCalls = callFindings && callFindings.conversationId === chatId ? callFindings.data : null;
 
   // Worked out with the vendor's add-ons, so a message naming one can add it.
   const mentioned = useMemo(() => {
@@ -1316,6 +1336,14 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
         ) : null}
         {mentioned && (!editing || editing.contract_status === "draft") ? (
           <MentionedInChat mentions={mentioned} patchFor={(m) => mentionPatch(m, draft, services)} onUse={set} />
+        ) : null}
+        {fromCalls ? (
+          <FromTheCall
+            data={fromCalls}
+            patchFor={(f) => findingPatch(f, draft, services)}
+            allAgreed={() => agreedPatch(fromCalls.findings, draft, services)}
+            onUse={set}
+          />
         ) : null}
         {noInquiryFrom && conversationId ? (
           <div role="status" className="mt-3 rounded-lg border border-gold/40 bg-panel px-3 py-3 text-sm text-ink-soft">
