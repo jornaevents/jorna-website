@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@jorna/shared/styles/globals.css";
 import "./client-shell.css";
 import { AuthProvider } from "@/lib/auth";
+import { CallRuntime } from "@/components/CallRuntime";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ChromeGate, ONE_SCREEN } from "@/components/ChromeGate";
 import { SiteFooter } from "@jorna/shared/components/SiteFooter";
@@ -50,6 +51,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <SentryRuntime />
         <AuthProvider>
+          <CallRuntime>
           {/* Around the header and tab bar too: a vendor account never sees
               the client app's chrome, only the notice that sends it home. */}
           <VendorAccountGate>
@@ -66,6 +68,7 @@ export default function RootLayout({
           </VendorAccountGate>
           {/* Foreground web-push listener; no-op unless signed in + permitted. */}
           <PushRuntime />
+        </CallRuntime>
         </AuthProvider>
       </body>
     </html>

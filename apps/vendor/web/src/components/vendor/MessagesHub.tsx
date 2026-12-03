@@ -29,6 +29,7 @@ import { LABEL_TEXT, LABEL_TONE, openContractFor, relationFor, showInInbox, tabF
 import type { ConversationSummary, Pipeline, VendorBooking } from "@/lib/types";
 import { Button } from "@jorna/shared/components/ui";
 import { ModerationMenu } from "@/components/ModerationMenu";
+import { CallButton } from "@jorna/shared/components/calls/CallButton";
 import { ConversationThread, type OfferLink } from "@/components/ConversationThread";
 import { Drawer, FilterTabs, PageHeader, PrimaryAction, StatusPill } from "@/components/vendor/ui";
 import { Icon } from "@/components/vendor/Icon";
@@ -650,6 +651,7 @@ export function MessagesHub() {
                     <span className={live ? "text-green" : ""}>{live ? "Live" : "Connecting…"}</span>
                   </small>
                 </span>
+                <CallButton conversation={selected} name={title(selected)} />
                 {otherMember ? (
                   <span className="hidden sm:block">
                     <ModerationMenu

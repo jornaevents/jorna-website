@@ -16,6 +16,7 @@ import { offerTarget, type OfferTarget } from "@jorna/shared/lib/offerTarget";
 import { answerDetail, getConversationMessages, proposeDetail, sendConversationMessage } from "@/lib/jorna";
 import { myServices, myVendor } from "@/lib/vendorData";
 import { openConversationSocket } from "@/lib/chat";
+import { CallMessageCard } from "@jorna/shared/components/calls/CallMessageCard";
 import type { ConversationSummary, GroupMessage } from "@/lib/types";
 
 function clockTime(iso: string): string {
@@ -242,6 +243,9 @@ export function ConversationThread({
               const mine = m.sender_id === currentUserId;
               // An event log line ("date change accepted"), not a message from
               // either party — centered, unattributed.
+              if (m.kind === "call") {
+                return <CallMessageCard key={m.message_id} text={m.content} status={(m.meta as { status?: string } | null | undefined)?.status ?? null} />;
+              }
               if (m.kind === "system") {
                 return (
                   <div key={m.message_id} className="flex justify-center py-1">
