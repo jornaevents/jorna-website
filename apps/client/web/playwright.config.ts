@@ -39,6 +39,9 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_API_BASE_URL: MOCK_API_BASE,
+      // The Call button and incoming-call checks; nothing shows them unless a
+      // test's chat can be called from (lib/calls canCall).
+      NEXT_PUBLIC_CALLS_ENABLED: "true",
     },
   },
 });

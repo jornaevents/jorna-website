@@ -563,3 +563,14 @@ into a Details drawer; Propose a detail and Send inquiry are under the composer'
 and block under ⋯. The inquiry form's "Which event is this for?" is now a real choice (the
 chat's event, or the client's only one, to start with) and is sent as `event_id`.
 
+## Decision: audio calls run app-wide, browser to browser (2026-12-03)
+
+Voice calls step 2 (backend DECISIONS #62). `@jorna/shared/components/calls/CallProvider` is
+mounted once in each app's layout (`CallRuntime`), so a call keeps going while you move between
+pages and rings on any page: web push is off in production, so it asks `/calls/incoming` every
+four seconds. Chat headers only hold a `CallButton`, shown when `lib/calls` `canCall` says the
+chat is one vendor and one client after the client's inquiry. Audio is peer-to-peer
+(`lib/callSession`), set up over the conversation socket the provider opens for the call itself.
+Each person is asked about recording before audio connects; declining still lets them talk.
+Behind `NEXT_PUBLIC_CALLS_ENABLED` (and the backend's `CALLS_ENABLED`) until the legal review.
+

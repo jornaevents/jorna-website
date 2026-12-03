@@ -32,3 +32,10 @@ export const DARK_MODE_ENABLED = process.env.NEXT_PUBLIC_DARK_MODE_ENABLED === "
  */
 export const SPECIAL_REQUESTS_ENABLED = process.env.NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED === "true";
 
+
+/**
+ * Audio calls in a vendor–client chat (backend DECISIONS #62). Off until the
+ * legal review of recording consent is done, and the backend's CALLS_ENABLED
+ * must be on too. Turn on with NEXT_PUBLIC_CALLS_ENABLED=true.
+ */
+export const CALLS_ENABLED = process.env.NEXT_PUBLIC_CALLS_ENABLED === "true";

@@ -1,0 +1,484 @@
+"use client";
+
+// Audio calls, app-wide (backend DECISIONS #62). Mounted once in each app's
+// layout, so a call keeps going while you move between pages, and a call
+// rings on any page: web push is off in production, so this asks
+// /calls/incoming every few seconds instead. Chat headers only hold a Call
+// button (CallButton), which starts a call through this.
+//
+// Recording consent is asked before audio connects, of each person: the
+// caller when calling, the other side when answering. Either may say no and
+// still talk; the call is then never recorded.
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ApiError } from "../../lib/api";
+import { CALLS_ENABLED } from "../../lib/flags";
+import {
+  answerCall,
+  declineCall,
+  endCall,
+  formatCallTime,
+  getCall,
+  incomingCalls,
+  openCallSocket,
+  sendCallSignal,
+  startCall,
+  type CallFrame,
+  type CallInfo,
+  type CallSignal,
+} from "../../lib/calls";
+import { CallSession, getMicrophone, type ConnectionState } from "../../lib/callSession";
+
+export type CallPhase =
+  | "idle"
+  | "consent-out"
+  | "ringing-out"
+  | "incoming"
+  | "consent-in"
+  | "connecting"
+  | "live"
+  | "ended";
+
+export interface CallTarget {
+  conversationId: string;
+  /** Who's being called, as the chat names them. */
+  name: string;
+}
+
+interface CallContextValue {
+  enabled: boolean;
+  phase: CallPhase;
+  /** The chat the current call is in, if any. */
+  conversationId: string | null;
+  start: (target: CallTarget) => void;
+}
+
+const CallContext = createContext<CallContextValue>({
+  enabled: false,
+  phase: "idle",
+  conversationId: null,
+  start: () => {},
+});
+
+export function useCalls() {
+  return useContext(CallContext);
+}
+
+// Wording the consent records point at (backend CALL_CONSENT_VERSION).
+export const CONSENT_TEXT =
+  "This call will be recorded and transcribed to suggest contract details. Neither of you will see the transcript, and it's deleted when the next contract version is sent.";
+
+const POLL_INCOMING_MS = 4000;
+const POLL_CALL_MS = 3000;
+const SOCKET_WAIT_MS = 4000;
+
+function errorText(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
+    return "Allow microphone access to make calls.";
+  }
+  if (err instanceof DOMException && err.name === "NotFoundError") return "No microphone found.";
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+export function CallProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+  const enabled = CALLS_ENABLED && Boolean(userId);
+  const [phase, setPhaseState] = useState<CallPhase>("idle");
+  const [call, setCall] = useState<CallInfo | null>(null);
+  const [peer, setPeer] = useState("");
+  const [target, setTarget] = useState<CallTarget | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [liveSince, setLiveSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const phaseRef = useRef<CallPhase>("idle");
+  const callRef = useRef<CallInfo | null>(null);
+  const peerRef = useRef("");
+  const session = useRef<CallSession | null>(null);
+  const socket = useRef<{ close: () => void } | null>(null);
+  // Signals that arrive before the session exists (the offer can beat the
+  // answer's reply back to us).
+  const early = useRef<CallSignal[]>([]);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setPhase = useCallback((p: CallPhase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
+
+  const finish = useCallback(
+    (message: string | null) => {
+      session.current?.close();
+      session.current = null;
+      socket.current?.close();
+      socket.current = null;
+      callRef.current = null;
+      early.current = [];
+      setCall(null);
+      setTarget(null);
+      setMuted(false);
+      setLiveSince(null);
+      setBusy(false);
+      setNotice(message);
+      setPhase(message ? "ended" : "idle");
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      if (message) {
+        noticeTimer.current = setTimeout(() => {
+          if (phaseRef.current === "ended") {
+            setPhase("idle");
+            setNotice(null);
+          }
+        }, 4000);
+      }
+    },
+    [setPhase],
+  );
+
+  const onConnection = useCallback(
+    (state: ConnectionState) => {
+      if (state === "connected" && phaseRef.current !== "live") {
+        setPhase("live");
+        setLiveSince(Date.now());
+      } else if (state === "failed") {
+        const c = callRef.current;
+        if (c) void endCall(c.call_id).catch(() => {});
+        finish("The call dropped.");
+      }
+    },
+    [finish, setPhase],
+  );
+
+  // The call record moved on (a socket frame or a poll).
+  const applyCall = useCallback(
+    (c: CallInfo) => {
+      const current = callRef.current;
+      if (!current || c.call_id !== current.call_id) return;
+      callRef.current = c;
+      setCall(c);
+      const mine = c.caller_user_id === userId;
+      if (c.status === "live" && mine && phaseRef.current === "ringing-out") {
+        setPhase("connecting");
+        void session.current?.offer().catch(() => {
+          void endCall(c.call_id).catch(() => {});
+          finish("Couldn't connect the call.");
+        });
+      } else if (c.status === "declined") {
+        finish(mine ? `${peerRef.current} declined` : null);
+      } else if (c.status === "missed") {
+        finish(mine ? "No answer" : `Missed call from ${peerRef.current}`);
+      } else if (c.status === "ended") {
+        finish("Call ended");
+      }
+    },
+    [finish, setPhase, userId],
+  );
+
+  const onFrame = useCallback(
+    (frame: CallFrame) => {
+      const current = callRef.current;
+      if (!current) return;
+      if (frame.type === "call_signal") {
+        if (frame.call_id !== current.call_id || frame.from_user_id === userId) return;
+        if (session.current) void session.current.handle(frame.data).catch(() => {});
+        else early.current.push(frame.data);
+        return;
+      }
+      applyCall(frame.call);
+    },
+    [applyCall, userId],
+  );
+
+  const openSocket = useCallback(
+    (conversationId: string) =>
+      new Promise<void>((resolve) => {
+        socket.current?.close();
+        const timer = setTimeout(resolve, SOCKET_WAIT_MS);
+        socket.current = openCallSocket(conversationId, {
+          onFrame,
+          onOpen: () => {
+            clearTimeout(timer);
+            resolve();
+          },
+        });
+      }),
+    [onFrame],
+  );
+
+  const makeSession = useCallback(
+    (iceServers: RTCIceServer[], stream: MediaStream, callId: string) => {
+      const s = new CallSession(iceServers, stream, (signal) => sendCallSignal(callId, signal), onConnection);
+      session.current = s;
+      for (const signal of early.current.splice(0)) void s.handle(signal).catch(() => {});
+      return s;
+    },
+    [onConnection],
+  );
+
+  // ── Outgoing ───────────────────────────────────────────────────────
+
+  const start = useCallback(
+    (t: CallTarget) => {
+      if (!enabled || phaseRef.current !== "idle") return;
+      setTarget(t);
+      setPeer(t.name);
+      peerRef.current = t.name;
+      setNotice(null);
+      setPhase("consent-out");
+    },
+    [enabled, setPhase],
+  );
+
+  function placeCall(consent: boolean) {
+    if (!target) return;
+    setBusy(true);
+    let stream: MediaStream | null = null;
+    getMicrophone()
+      .then((s) => {
+        stream = s;
+        return openSocket(target.conversationId);
+      })
+      .then(() => startCall(target.conversationId, consent))
+      .then((res) => {
+        callRef.current = res.call;
+        setCall(res.call);
+        makeSession(res.ice_servers, stream!, res.call.call_id);
+        setBusy(false);
+        setPhase("ringing-out");
+      })
+      .catch((err) => {
+        for (const track of (stream as MediaStream | null)?.getTracks() ?? []) track.stop();
+        finish(errorText(err, "Couldn't start the call."));
+      });
+  }
+
+  // ── Incoming ───────────────────────────────────────────────────────
+
+  function pickUp(consent: boolean) {
+    const c = callRef.current;
+    if (!c) return;
+    setBusy(true);
+    let stream: MediaStream | null = null;
+    getMicrophone()
+      .then((s) => {
+        stream = s;
+        // Listening before answering: the caller sends the offer as soon as
+        // our answer lands, and it mustn't arrive to a closed socket.
+        return openSocket(c.conversation_id);
+      })
+      .then(() => answerCall(c.call_id, consent))
+      .then((res) => {
+        callRef.current = res.call;
+        setCall(res.call);
+        makeSession(res.ice_servers, stream!, res.call.call_id);
+        setBusy(false);
+        setPhase("connecting");
+      })
+      .catch((err) => {
+        for (const track of (stream as MediaStream | null)?.getTracks() ?? []) track.stop();
+        finish(errorText(err, "Couldn't answer the call."));
+      });
+  }
+
+  function decline() {
+    const c = callRef.current;
+    if (c) void declineCall(c.call_id).catch(() => {});
+    finish(null);
+  }
+
+  function hangUp() {
+    const c = callRef.current;
+    const wasLive = phaseRef.current === "live";
+    if (c) void endCall(c.call_id).catch(() => {});
+    finish(wasLive ? "Call ended" : null);
+  }
+
+  // A call ringing for me, from any page.
+  useEffect(() => {
+    if (!enabled || phase !== "idle") return;
+    let cancelled = false;
+    const check = () =>
+      incomingCalls()
+        .then(({ calls }) => {
+          const c = calls[0];
+          if (cancelled || !c || phaseRef.current !== "idle") return;
+          callRef.current = c;
+          setCall(c);
+          const name = c.caller_name || "Someone";
+          setPeer(name);
+          peerRef.current = name;
+          setNotice(null);
+          setPhase("incoming");
+        })
+        .catch(() => {});
+    const timer = setInterval(check, POLL_INCOMING_MS);
+    void check();
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [enabled, phase, setPhase]);
+
+  // While it rings, the record's own state, in case a socket frame is missed:
+  // answered, declined, or the caller gave up.
+  useEffect(() => {
+    if (phase !== "ringing-out" && phase !== "incoming" && phase !== "consent-in") return;
+    const timer = setInterval(() => {
+      const c = callRef.current;
+      if (!c) return;
+      getCall(c.call_id).then(applyCall, () => {});
+    }, POLL_CALL_MS);
+    return () => clearInterval(timer);
+  }, [phase, applyCall]);
+
+  // The clock on a live call.
+  useEffect(() => {
+    if (phase !== "live") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [phase]);
+
+  // Signed out mid-call: hang up.
+  useEffect(() => {
+    if (userId) return;
+    const c = callRef.current;
+    if (c) void endCall(c.call_id).catch(() => {});
+    session.current?.close();
+    socket.current?.close();
+  }, [userId]);
+
+  const conversationId = call?.conversation_id ?? target?.conversationId ?? null;
+  const status =
+    phase === "ringing-out"
+      ? "Calling…"
+      : phase === "connecting"
+        ? "Connecting…"
+        : phase === "live" && liveSince
+          ? formatCallTime((now - liveSince) / 1000)
+          : (notice ?? "");
+
+  return (
+    <CallContext.Provider value={{ enabled, phase, conversationId, start }}>
+      {children}
+
+      {phase === "consent-out" || phase === "consent-in" ? (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Record this call?"
+            className="w-full max-w-md rounded-2xl border border-card-edge bg-card p-5 shadow-xl"
+          >
+            <h2 className="font-serif text-lg font-bold text-ink">
+              {phase === "consent-out" ? `Call ${peer}` : `Answer ${peer}`}
+            </h2>
+            <p className="mt-2 text-sm text-ink-soft">{CONSENT_TEXT}</p>
+            <div className="mt-5 grid gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (phase === "consent-out" ? placeCall(true) : pickUp(true))}
+                className="rounded-full bg-maroon px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              >
+                {phase === "consent-out" ? "Agree and call" : "Agree and answer"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (phase === "consent-out" ? placeCall(false) : pickUp(false))}
+                className="rounded-full border border-card-edge px-4 py-2.5 text-sm font-semibold text-ink hover:border-gold disabled:opacity-60"
+              >
+                {phase === "consent-out" ? "Call without recording" : "Answer without recording"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (phase === "consent-out" ? finish(null) : decline())}
+                className="px-4 py-2 text-sm font-semibold text-ink-soft hover:text-ink disabled:opacity-60"
+              >
+                {phase === "consent-out" ? "Cancel" : "Decline"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {phase === "incoming" ? (
+        <div
+          role="alertdialog"
+          aria-label="Incoming call"
+          className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-card-edge bg-card p-3 shadow-xl"
+        >
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-maroon text-white">
+            ☎
+          </span>
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{peer} is calling</p>
+          <button
+            type="button"
+            onClick={decline}
+            className="rounded-full border border-card-edge px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+          >
+            Decline
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhase("consent-in")}
+            className="rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
+          >
+            Answer
+          </button>
+        </div>
+      ) : null}
+
+      {phase === "ringing-out" || phase === "connecting" || phase === "live" || phase === "ended" ? (
+        <div
+          role="region"
+          aria-label="Call"
+          className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-card-edge bg-card p-3 shadow-xl"
+        >
+          <span
+            aria-hidden="true"
+            className={`grid size-10 shrink-0 place-items-center rounded-full text-white ${phase === "live" ? "bg-green" : "bg-maroon"}`}
+          >
+            ☎
+          </span>
+          <span className="grid min-w-0 flex-1">
+            <strong className="truncate text-sm text-ink">{peer}</strong>
+            <span className="flex items-center gap-2 text-xs text-ink-soft">
+              <span role="status">{status}</span>
+              {phase === "live" && call?.recording ? (
+                <span className="inline-flex items-center gap-1 text-maroon">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                  Recording
+                </span>
+              ) : null}
+            </span>
+          </span>
+          {phase === "live" || phase === "connecting" ? (
+            <button
+              type="button"
+              aria-pressed={muted}
+              onClick={() => {
+                session.current?.setMuted(!muted);
+                setMuted(!muted);
+              }}
+              className="rounded-full border border-card-edge px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink"
+            >
+              {muted ? "Unmute" : "Mute"}
+            </button>
+          ) : null}
+          {phase === "ended" ? null : (
+            <button
+              type="button"
+              onClick={hangUp}
+              className="rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
+            >
+              Hang up
+            </button>
+          )}
+        </div>
+      ) : null}
+    </CallContext.Provider>
+  );
+}

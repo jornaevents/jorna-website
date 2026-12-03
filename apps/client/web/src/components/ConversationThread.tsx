@@ -29,6 +29,8 @@ import { ChatSidebar } from "@/components/ChatSidebar";
 import { InquirySheet } from "@/components/InquiryButton";
 import { contractInChatPath } from "@/lib/contract";
 import { Drawer } from "@/components/Drawer";
+import { CallButton } from "@jorna/shared/components/calls/CallButton";
+import { CallMessageCard } from "@jorna/shared/components/calls/CallMessageCard";
 
 function clockTime(iso: string): string {
   const t = Date.parse(iso.endsWith("Z") || /[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
@@ -395,6 +397,7 @@ export function ConversationThread({
               View vendor in event →
             </Link>
           ) : null}
+          {meta ? <CallButton conversation={meta} name={meta.name || "your vendor"} /> : null}
           {sidebarVendor ? (
             <button
               type="button"
@@ -479,6 +482,9 @@ export function ConversationThread({
               // An event log line ("date change accepted"), not a message
               // from either party — centered, unattributed, no left/right
               // side to pick.
+              if (m.kind === "call") {
+                return <CallMessageCard key={m.message_id} text={m.content} status={(m.meta as { status?: string } | null | undefined)?.status ?? null} />;
+              }
               if (m.kind === "system") {
                 return (
                   <div key={m.message_id} className="flex justify-center py-1">

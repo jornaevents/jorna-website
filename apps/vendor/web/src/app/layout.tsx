@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@jorna/shared/styles/globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { CallRuntime } from "@/components/CallRuntime";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@jorna/shared/components/SiteFooter";
 import { PushRuntime } from "@/components/PushRuntime";
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <SentryRuntime />
         <AuthProvider>
+          <CallRuntime>
           {/* Suppressed on the vendor-shell routes, which render their own
               persistent sidebar (VendorSidebar) instead — see ChromeGate. */}
           <ChromeGate>
@@ -57,6 +59,7 @@ export default function RootLayout({
           </ChromeGate>
           {/* Foreground web-push listener; no-op unless signed in + permitted. */}
           <PushRuntime />
+        </CallRuntime>
         </AuthProvider>
       </body>
     </html>

@@ -13,6 +13,7 @@ import type { ConversationSummary } from "@/lib/types";
 import { LABEL_TEXT, LABEL_TONE, knownLabel } from "@jorna/shared/lib/messageLabels";
 import { StatusPill } from "@jorna/shared/components/ui";
 import { ModerationMenu } from "@/components/ModerationMenu";
+import { CallButton } from "@jorna/shared/components/calls/CallButton";
 import { useVendorShell } from "@/components/ChromeGate";
 import { ConversationThread, type OfferLink } from "@/components/ConversationThread";
 import { clientAppUrl } from "@/lib/clientApp";
@@ -102,6 +103,7 @@ function ConversationInner() {
           <span className={`text-xs ${live ? "text-green" : "text-ink-faint"}`} title={live ? "Live" : "Reconnecting…"}>
             ● {live ? "Live" : "Offline"}
           </span>
+          {meta ? <CallButton conversation={meta} name={meta.name || "them"} /> : null}
           {/* Block and report, on the surface where a stranger can reach you. */}
           {otherMember ? (
             <ModerationMenu
