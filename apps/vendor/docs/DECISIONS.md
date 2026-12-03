@@ -1513,3 +1513,17 @@ and then keeps, edits or removes it like any other section; it's offered once. I
 on the contract that the vendor's cleared templates don't have, so it sits behind
 `SPECIAL_REQUESTS_ENABLED` (`NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED=true`), off by default, until
 legal has OK'd it.
+
+## Decision: call findings join Mentioned in chat in the contract editor (2026-12-03)
+
+Voice calls step 6 (backend DECISIONS #64). The editor's "From your calls" group
+(`components/contract-editor/FromTheCall.tsx`) lists what the chat's calls said, each finding with
+its status (Agreed, Client asked, You offered, Turned down, Not settled) and the few transcript
+lines it cites, the vendor's only view of a transcript, plus the questions left open. Findings of a
+kind Mentioned in chat already handles go through its rules (`lib/mentionUse`), so the two panels
+apply a date or a price the same way; `lib/callFindings` adds the rest: last day, location, a
+package swap that keeps the line's place, deposit (a deposit-and-balance schedule for the total),
+cancellation days and overtime rate. Use all takes only agreed findings, each applied on top of the
+last; turned-down values and special requests are shown, never applied. Uses are counted by field
+(`call_finding_used`), never with their values. Behind `NEXT_PUBLIC_CALLS_ENABLED`.
+

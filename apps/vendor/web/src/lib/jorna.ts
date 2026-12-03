@@ -1,6 +1,7 @@
 // High-level Jorna API calls used by the UI.
 
 import { ApiError, apiFetch, apiUpload } from "@jorna/shared/lib/api";
+import type { CallFindings } from "./callFindings";
 import type {
   Ledger,
   LedgerRow,
@@ -1142,7 +1143,15 @@ export type UsageEvent =
   | { name: "mention_panel_opened"; props: { count: number } }
   | { name: "mention_used"; props: { kind: string } }
   | { name: "inquiry_form_sent"; props: { from: "messages" | "editor" } }
-  | { name: "inquiry_link_shared"; props: { how: "email" | "copy" } };
+  | { name: "inquiry_link_shared"; props: { how: "email" | "copy" } }
+  | { name: "call_findings_opened"; props: { count: number } }
+  | { name: "call_finding_used"; props: { field: string; how: "one" | "all" } };
+
+/** What this chat's calls said about the contract (backend DECISIONS #64):
+ *  for the chat's vendor only, each finding with the lines it cites. */
+export function getCallFindings(conversationId: string): Promise<CallFindings> {
+  return apiFetch<CallFindings>(`/conversations/${conversationId}/call-findings`);
+}
 
 /** Count a use, best effort: a failed count never stops what the vendor did. */
 export function countUse(event: UsageEvent): void {
