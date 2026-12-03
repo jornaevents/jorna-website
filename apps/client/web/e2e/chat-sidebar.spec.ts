@@ -1,8 +1,9 @@
 import { test, expect, loginAs } from "./support/fixtures";
 import { mockVendorDetail } from "./support/mock-data";
 
-// Beside a client's chat with one vendor (2026-11-16): the vendor, where the
-// contract stands with its action, and the payment schedule.
+// A client's chat with one vendor (2026-11-16): the vendor, where the
+// contract stands with its action, and the payment schedule — in a Details
+// drawer since the chat sits beside the Messages list (2026-12-03).
 
 const now = new Date().toISOString();
 
@@ -68,6 +69,7 @@ test.describe("chat sidebar", () => {
     mockThread(api, CONTRACT);
 
     await page.goto("conversation/?id=c1");
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     const side = page.getByRole("complementary", { name: "About this booking" });
     await expect(side.getByText("Lens and Light Studio")).toBeVisible();
     await expect(side.getByRole("link", { name: "See their page" })).toHaveAttribute("href", /vendor\/?\?id=vendor-1$/);
@@ -83,12 +85,13 @@ test.describe("chat sidebar", () => {
     mockThread(api, { ...CONTRACT, sign_blockers: ["waiting_on_vendor"] });
 
     await page.goto("conversation/?id=c1");
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     const side = page.getByRole("complementary", { name: "About this booking" });
     await expect(side.getByText(/Waiting on Lens and Light Studio/)).toBeVisible();
     await expect(side.getByRole("link", { name: "Review & sign" })).toHaveCount(0);
   });
 
-  test("once signed it lists the payments; on a phone it's behind Details", async ({ page, api }) => {
+  test("once signed it lists the payments; on a phone too it's behind Details", async ({ page, api }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginAs(page, api);
     mockThread(api, {

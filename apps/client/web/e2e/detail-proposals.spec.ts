@@ -54,7 +54,8 @@ test.describe("detail proposals, client side", () => {
     });
 
     await page.goto("conversation/?id=c1");
-    await page.getByRole("button", { name: "Propose a detail" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Propose a detail" }).click();
     const form = page.getByRole("form", { name: "Propose a detail" });
     await form.getByRole("radio", { name: "Guests" }).click();
     await form.getByLabel("Guest count").fill("150");

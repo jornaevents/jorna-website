@@ -120,10 +120,14 @@ export function InquiryForm({
   prefill,
   agreed,
   onSent,
+  eventId,
 }: {
   vendorId: string;
   vendorName: string;
   prefill?: InquiryPrefill;
+  /** The event the chat it's sent from is about (backend DECISIONS #61):
+   *  picked to start with. Null for a chat with no event yet. */
+  eventId?: string | null;
   /** What the chat with this vendor agreed (lib/agreedInChat). It wins over
    *  a saved draft and the prefill: both sides already said yes to it. */
   agreed?: AgreedPrefill | null;
@@ -168,6 +172,9 @@ export function InquiryForm({
   // The client's own events, to start the form from one (Contract Builder
   // from Chat, A6): a date, place, guest count and type they've already given.
   const [events, setEvents] = useState<EventItem[] | null>(null);
+  // Which event it's for: it picks the thread the inquiry goes to (backend
+  // DECISIONS #61). Untouched, it's the chat's event, or their only one.
+  const [pickedEvent, setPickedEvent] = useState<string | null>(null);
   const [note, setNote] = useState(draft?.note ?? "");
   // Hidden from people; a bot fills it in and the server quietly drops it.
   const [website, setWebsite] = useState("");
@@ -219,12 +226,22 @@ export function InquiryForm({
 
   const back = `/inquire?vendor=${encodeURIComponent(vendorId)}`;
 
-  // Only events still ahead; a past one isn't what they're asking about.
-  const upcoming = (events ?? []).filter((ev) => !ev.date_iso || ev.date_iso >= todayIso());
+  // Only events still ahead; a past one isn't what they're asking about —
+  // unless it's the one this chat is already about.
+  const upcoming = (events ?? []).filter(
+    (ev) => !ev.date_iso || ev.date_iso >= todayIso() || ev.event_id === eventId,
+  );
+  const eventChoice =
+    pickedEvent ??
+    (eventId !== undefined
+      ? (eventId ?? "")
+      : upcoming.length === 1
+        ? upcoming[0].event_id
+        : "");
 
   /** Start from one of their events: fills what it knows, over what's typed. */
-  function fromEvent(eventId: string) {
-    const ev = upcoming.find((x) => x.event_id === eventId);
+  function fromEvent(pick: string) {
+    const ev = upcoming.find((x) => x.event_id === pick);
     if (!ev) return;
     if (ev.date_iso && ev.date_iso >= todayIso()) setDate(ev.date_iso);
     if (ev.event_type) setEventType(ev.event_type);
@@ -305,6 +322,7 @@ export function InquiryForm({
         ...(timeStart && timeEnd ? { time_start: timeStart, time_end: timeEnd } : {}),
         note: note.trim() || null,
         website,
+        event_id: eventChoice || null,
       });
       clearDraft();
       setSent({ conversationId: reply.conversation_id ?? null });
@@ -387,10 +405,13 @@ export function InquiryForm({
             <span className="mb-1.5 block text-sm font-medium text-ink-soft">Which event is this for?</span>
             <select
               className="w-full rounded-xl border border-card-edge bg-ground-2 px-3 py-2.5 text-ink outline-none focus:border-gold"
-              defaultValue=""
-              onChange={(e) => fromEvent(e.target.value)}
+              value={eventChoice}
+              onChange={(e) => {
+                setPickedEvent(e.target.value);
+                fromEvent(e.target.value);
+              }}
             >
-              <option value="">Pick one of your events, or fill it in below</option>
+              <option value="">Not for an event yet</option>
               {upcoming.map((ev) => (
                 <option key={ev.event_id} value={ev.event_id}>
                   {ev.name}

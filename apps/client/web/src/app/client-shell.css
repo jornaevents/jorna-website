@@ -55,3 +55,12 @@ html.client-app {
     --chat-bottom: 0px;
   }
 }
+
+/* An open chat on a phone (Messages sets data-chat-open) takes the tab bar's
+   place too, so the composer sits at the bottom edge, as in the design. */
+html.client-app[data-chat-open] {
+  --chat-bottom: 0px;
+}
+html.client-app[data-chat-open] [data-tab-bar] {
+  display: none;
+}

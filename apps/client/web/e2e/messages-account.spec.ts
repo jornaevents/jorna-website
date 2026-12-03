@@ -31,10 +31,16 @@ test("chats sit under the event they belong to", async ({ page, api }) => {
   ]);
   await page.goto("messages/");
 
-  await expect(page.getByRole("region", { name: "Priya's Wedding" }).getByRole("link")).toContainText("Lens & Light");
-  await expect(page.getByRole("region", { name: "Anaya's Birthday" }).getByRole("link")).toHaveCount(1);
+  // An older backend doesn't say which event a chat is for: its plan does.
+  await expect(page.getByRole("button", { name: /Priya's Wedding\s*1 conversation/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Anaya's Birthday\s*1 conversation/ })).toBeVisible();
   // A question asked before anything was added to an event.
-  await expect(page.getByRole("region", { name: "Other conversations" }).getByRole("link")).toContainText("Bloom & Diya");
+  await expect(page.getByRole("button", { name: /Not tied to an event yet/ })).toBeVisible();
+
+  await page.getByRole("button", { name: /Priya's Wedding/ }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Priya's Wedding conversations" }).getByRole("button", { name: /Lens & Light/ }),
+  ).toBeVisible();
 });
 
 test("Account holds profile, password, notifications and privacy, with sign out and delete", async ({ page, api }) => {
@@ -102,13 +108,12 @@ test("long previews and vendor names fit the inbox and chat at narrow and deskto
     await expect(page.getByText("9", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const row of rows) {
-      await page.getByRole("link").filter({ hasText: row.name }).click();
+      await page.getByRole("navigation", { name: /conversations$/ }).getByRole("button").filter({ hasText: row.name }).click();
       await expect(page.getByRole("heading", { name: row.name, exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      const details = page.getByRole("button", { name: "Details", exact: true });
-      if (await details.isVisible()) await details.click();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.getByRole("button", { name: "More options" }).click();
       await page.getByRole("button", { name: "Report this person" }).click({ trial: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.goto("messages/");
     }
   }

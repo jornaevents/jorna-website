@@ -545,3 +545,21 @@ a **Fill in inquiry** button. Both open the existing `InquirySheet` for the thre
 inquiry lands in this same thread (the backend reuses the client's one thread with that vendor), and
 the chat re-reads the thread when it arrives, so the prompt goes and the card says "You've sent them".
 An older backend with no `has_inquiry` shows neither.
+
+## Decision: Messages opens on events, and a chat sits beside its list (2026-12-03)
+
+With a full wedding and a birthday, the inbox was one long list and each chat a separate page.
+Following the Jorna-Client design, `/messages` opens on one card per event (plus "Not tied to an
+event yet"), then, for an event with more than six vendor chats, one tile per category, then
+that category's chats beside the open one. Smaller events skip the tiles and list their chats
+under category headings; a client with one event skips the event cards. The plan's group chats
+are pinned at the top of the event. Where you are is in the URL (`event`, `cat`, `c`), and
+`/conversation?id=` redirects to `/messages?c=`, so old links still work.
+
+Each chat says which event it's about and its vendor's category (backend DECISIONS #61); an older
+backend's chats fall back to their plan's event. The page is one screen tall with no footer,
+and only the list and the message pane scroll. The vendor, contract and payment panels moved
+into a Details drawer; Propose a detail and Send inquiry are under the composer's ＋; report
+and block under ⋯. The inquiry form's "Which event is this for?" is now a real choice (the
+chat's event, or the client's only one, to start with) and is sent as `event_id`.
+
