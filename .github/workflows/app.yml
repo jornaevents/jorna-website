@@ -155,9 +155,8 @@ jobs:
         env:
           NEXT_PUBLIC_ESCROW_ENABLED: "false"
           NEXT_PUBLIC_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
-          # Voice calls (backend DECISIONS #62–#64) on staging and previews
-          # only, for testing; production stays off until legal clears the
-          # recording consent (#367). The staging backend needs CALLS_ENABLED.
+          # Voice calls (backend DECISIONS #62–#67). The staging backend
+          # needs CALLS_ENABLED.
           NEXT_PUBLIC_CALLS_ENABLED: "true"
           # Both apps ship in the vendor project's deploy (the client app at
           # /client, 2026-10-29), so links between them stay on this preview,
@@ -256,9 +255,8 @@ jobs:
         env:
           NEXT_PUBLIC_ESCROW_ENABLED: "false"
           NEXT_PUBLIC_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
-          # Voice calls (backend DECISIONS #62–#64) on staging and previews
-          # only, for testing; production stays off until legal clears the
-          # recording consent (#367). The staging backend needs CALLS_ENABLED.
+          # Voice calls (backend DECISIONS #62–#67). The staging backend
+          # needs CALLS_ENABLED.
           NEXT_PUBLIC_CALLS_ENABLED: "true"
           # Both apps ship in the vendor project's deploy (the client app at
           # /client, 2026-10-29), so links between them stay on staging.
@@ -339,6 +337,9 @@ jobs:
         env:
           NEXT_PUBLIC_ESCROW_ENABLED: "false"
           NEXT_PUBLIC_API_BASE_URL: https://desiconnect-production.up.railway.app
+          # Voice calls (backend DECISIONS #62–#67), on in production since
+          # 2026-12-03. Production's backend needs CALLS_ENABLED and the relay.
+          NEXT_PUBLIC_CALLS_ENABLED: "true"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_DOMAIN: ${{ inputs.deploy_domain }}
