@@ -409,6 +409,38 @@ describe("editor checks (web #166)", () => {
   });
 });
 
+describe("package templates fill quantities from the draft", () => {
+  const dj = { service_id: "dj", name: "DJ", price: 350, price_unit: "hour", included_hours: 4 };
+  const food = { service_id: "food", name: "Dinner", price: 85, price_unit: "per head" };
+
+  it("leaves a rate-priced package's quantity blank in its own template", () => {
+    expect(packageTemplate(dj).lines?.[0].quantity).toBe("");
+    expect(packageTemplate(food).lines?.[0].quantity).toBe("");
+    expect(packageTemplate({ service_id: "f", name: "Flat", price: 900, price_unit: "event" }).lines?.[0].quantity).toBe("1");
+  });
+
+  it("prices the applied template for the draft's hours and guests, as adding the package does", () => {
+    const draft = { ...emptyDraft(), timeStart: "17:00", timeEnd: "23:00", guestCount: "120" };
+    const withOt = { ...dj, overtime_rate_cents: 40000 };
+    const applied = applyTemplate(draft, packageTemplate(withOt), [withOt]);
+    expect(applied.lines.map((l) => [l.kind, l.price, l.quantity])).toEqual([
+      ["package", "350", "4"],
+      ["custom", "400", "2"],
+    ]);
+    expect(applyTemplate(draft, packageTemplate(food), [food]).lines[0].quantity).toBe("120");
+    // No overtime rate: one line for all six hours.
+    expect(applyTemplate(draft, packageTemplate(dj), [dj]).lines.map((l) => l.quantity)).toEqual(["6"]);
+  });
+
+  it("keeps the included hours with no times yet, and a quantity the vendor typed", () => {
+    expect(applyTemplate(emptyDraft(), packageTemplate(dj), [dj]).lines[0].quantity).toBe("4");
+    expect(applyTemplate(emptyDraft(), packageTemplate(food), [food]).lines[0].quantity).toBe("");
+    const typed = { ...packageTemplate(food), lines: [{ ...packageTemplate(food).lines![0], quantity: "50" }] };
+    const draft = { ...emptyDraft(), guestCount: "120" };
+    expect(applyTemplate(draft, typed, [food]).lines[0].quantity).toBe("50");
+  });
+});
+
 describe("package templates (backend DECISIONS #31)", () => {
   const service = {
     service_id: "svc-1",

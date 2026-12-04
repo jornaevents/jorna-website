@@ -991,10 +991,15 @@ export function toTemplate(draft: Draft, services: PriceSource[] = []): Template
   };
 }
 
-/** What a template needs to know about a package: that it's live, and its price now. */
+/** What a template needs to know about a package: that it's live, its price
+ *  now, and how it's priced, to fill a blank quantity from the draft. */
 export interface PriceSource {
   service_id: string;
   price?: number | null;
+  name?: string;
+  price_unit?: string | null;
+  included_hours?: number | null;
+  overtime_rate_cents?: number | null;
 }
 
 /**
@@ -1031,7 +1036,10 @@ export interface PackageTemplateSource extends PackageSource {
  *  until the vendor edits it; the payment schedule, clauses and anything
  *  unset come from their contract defaults when it's applied. */
 export function packageTemplate(service: PackageTemplateSource): TemplateBody {
-  const line = withoutKey(packageLine(service));
+  // A rate-priced package's quantity depends on the contract it's used on,
+  // so it's left blank here and applyTemplate fills it from that draft.
+  const base = withoutKey(packageLine(service));
+  const line = priceUnitKind(service.price_unit) === "event" ? base : { ...base, quantity: "" };
   const included = (service.inclusions ?? []).map((i) => i.trim()).filter(Boolean);
   const description = [line.description, included.length ? `Includes ${included.join(", ")}` : null]
     .filter(Boolean)
@@ -1066,13 +1074,22 @@ export function applyTemplate(draft: Draft, body: TemplateBody, services: PriceS
   const priceOf = new Map(services.filter((x) => x.price != null).map((x) => [x.service_id, String(x.price)]));
   const next: Draft = { ...draft };
   if (body.lines?.length) {
+    const byId = new Map(services.map((x) => [x.service_id, x]));
+    const q = draftQuantities(next);
     next.lines = body.lines
       .filter((l) => l.kind === "custom" || (l.serviceId && live.has(l.serviceId)))
-      .map(({ packagePrice, ...l }) => {
+      .flatMap(({ packagePrice, ...l }) => {
         // Still at the price the package had when saved: follow the package.
         const now = l.kind === "package" && l.serviceId ? priceOf.get(l.serviceId) : undefined;
         const follows = now != null && packagePrice != null && Number(l.price) === Number(packagePrice);
-        return { ...l, price: follows ? now : l.price, key: newKey() };
+        const line: LineDraft = { ...l, price: follows ? now : l.price, key: newKey() };
+        // A blank quantity on a package line (every rate-priced package's own
+        // template) is priced for this draft's hours, guests and days, the
+        // way adding the package is — with its extra hours where it has them.
+        const svc = l.kind === "package" && l.serviceId ? byId.get(l.serviceId) : undefined;
+        if (!svc || line.quantity.trim() !== "" || svc.price == null) return [line];
+        const [own, ...extra] = packageLines({ ...svc, name: svc.name ?? line.name, price: svc.price }, q);
+        return [{ ...line, quantity: own.quantity }, ...extra];
       });
   }
   const set = (v: string | undefined): v is string => v != null && v.trim() !== "";
