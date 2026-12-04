@@ -250,6 +250,18 @@ describe("fromRequest", () => {
     const unknown = fromRequest(request({ price: 45, price_unit: "person", price_pending_quantity: true }));
     expect(unknown.lines[0].quantity).toBe("");
   });
+
+  it("counts a pending request by its own unit, never hours by its guests", () => {
+    // A per-hour request with no times yet: blank, not 150 hours.
+    const noTimes = fromRequest(request({ price: 200, price_unit: "hour", price_pending_quantity: true, guest_count: 150, time_start: null, time_end: null }));
+    expect(noTimes.lines[0]).toMatchObject({ unit: "hour", price: "200", quantity: "" });
+    // With its times: those hours.
+    const timed = fromRequest(request({ price: 200, price_unit: "hour", price_pending_quantity: true, guest_count: 150 }));
+    expect(timed.lines[0].quantity).toBe("4");
+    // A per-day request: its days.
+    const days = fromRequest(request({ price: 900, price_unit: "day", price_pending_quantity: true, date_end: "2030-06-03" }));
+    expect(days.lines[0]).toMatchObject({ unit: "day", quantity: "3" });
+  });
 });
 
 describe("describeWhen", () => {

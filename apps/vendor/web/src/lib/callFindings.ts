@@ -10,7 +10,8 @@
 // what Use does; the rest have their own here.
 
 import {
-  packageLine,
+  draftQuantities,
+  packageLines,
   presetSchedule,
   totalCents,
   type Draft,
@@ -159,11 +160,13 @@ export function findingPatch(f: CallFinding, draft: Draft, services: ServiceItem
       if (!service) return null;
       const current = draft.lines.find((l) => l.kind === "package");
       if (current?.serviceId === service.service_id) return null;
-      const line = packageLine(service);
+      // Priced for the contract's own hours, guests and days, as Add package
+      // does: a per-hour package isn't one hour, or a blank $0 line.
+      const [line, ...extra] = packageLines(service, draftQuantities(draft));
       return {
         lines: current
-          ? draft.lines.map((l) => (l.key === current.key ? { ...line, key: current.key } : l))
-          : [line, ...draft.lines],
+          ? draft.lines.flatMap((l) => (l.key === current.key ? [{ ...line, key: current.key }, ...extra] : [l]))
+          : [line, ...extra, ...draft.lines],
       };
     }
     case "deposit": {

@@ -891,22 +891,33 @@ export function fromContract(c: ContractTermsSource): Draft {
 /**
  * A signed-in client's request, as the start of the proposal that accepts
  * it. When and where are the client's — the builder shows them but doesn't
- * send them. The package line carries the request's total when it's known;
- * a per-guest or per-hour one whose count isn't known yet starts at the
- * rate with the quantity blank, for the vendor to fill in.
+ * send them. The package line carries the request's total when it's known.
+ * When it isn't (price_pending_quantity), the line starts at the rate with
+ * the quantity its unit needs, from the request's own hours, guests or days,
+ * or blank for the vendor to fill in. That quantity used to be the guest
+ * count whatever the unit, so a per-hour request with no times yet and 150
+ * guests opened as 150 hours.
  */
 export function fromRequest(b: RequestSource): Draft {
   const pending = Boolean(b.price_pending_quantity);
-  return {
-    ...emptyDraft(),
-    clientName: b.client_name ?? "",
+  const when = {
     dateIso: b.date_iso ?? "",
     dateEnd: b.date_end ?? "",
     multiDay: Boolean(b.date_end && b.date_end !== b.date_iso),
     timeStart: b.time_start ?? "",
     timeEnd: b.time_end ?? "",
-    location: b.location === "TBD" ? "" : (b.location ?? ""),
     guestCount: b.guest_count ? String(b.guest_count) : "",
+  };
+  const pendingQuantity = () =>
+    packageLine(
+      { service_id: b.service_id ?? "", name: b.service_name ?? "Package", price: b.price, price_unit: b.price_unit },
+      draftQuantities(when),
+    ).quantity;
+  return {
+    ...emptyDraft(),
+    ...when,
+    clientName: b.client_name ?? "",
+    location: b.location === "TBD" ? "" : (b.location ?? ""),
     lines: b.service_id
       ? [
           {
@@ -917,7 +928,7 @@ export function fromRequest(b: RequestSource): Draft {
             name: b.service_name ?? "Package",
             unit: pending ? lineUnit(b.price_unit) : "event",
             price: String(b.price),
-            quantity: pending ? (b.guest_count ? String(b.guest_count) : "") : "1",
+            quantity: pending ? pendingQuantity() : "1",
           },
         ]
       : [],
