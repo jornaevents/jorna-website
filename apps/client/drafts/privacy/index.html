@@ -65,6 +65,10 @@ It is part of our <a href="/terms/">Terms of Use</a>.</p>
     <td>To run conversations and the reviews other people rely on</td>
   </tr>
   <tr>
+    <td><strong>Voice calls</strong> — who called whom, when, and for how long; each person's choice to stop recording; and, for recorded calls, the audio (until it's transcribed) and the transcript</td>
+    <td>To connect calls, show them in the conversation, and suggest contract details to the vendor (see below)</td>
+  </tr>
+  <tr>
     <td><strong>Planning assistant</strong> — the event details you type into it</td>
     <td>To suggest vendors and ideas (see below)</td>
   </tr>
@@ -107,6 +111,17 @@ provider (currently OpenRouter) to suggest options. We do not send your name, em
 phone number, messages or payment details. Do not type sensitive personal information
 into it.</p>
 
+<h2>How calls are recorded and used</h2>
+<p>Calls between a client and a vendor are recorded unless either person stops recording;
+every call says so before it's answered and while it lasts. Each side's audio is recorded
+in that person's browser and uploaded to private storage. We send it to a speech-to-text
+provider (currently Groq) to make a transcript, then delete the audio. The transcript is
+sent to an artificial intelligence provider (currently Groq) to find contract details
+the two of you discussed. Neither of you can read the transcript; the vendor sees only
+the details found and the few lines each one comes from, and nothing reaches a contract
+unless the vendor chooses it. If either person stops recording, the call continues,
+nothing more is recorded, and what was recorded from that call is deleted.</p>
+
 <h2>Who we share it with</h2>
 <p>We do not sell your personal information, and we do not use it for advertising or
 cross-app tracking.</p>
@@ -117,10 +132,10 @@ cross-app tracking.</p>
     Railway and Cloudflare (hosting), Supabase (sign-in and photo storage),
     Resend (email, including signing codes and signed copies),
     Firebase Cloud Messaging (push notifications), Google (Google sign-in and Calendar, if you use them),
-    OpenRouter (the planning assistant), Apify (fetching linked Instagram accounts),
+    OpenRouter (the planning assistant), Groq (call transcripts and the contract details found in them), ExpressTURN (relaying call audio when a direct connection isn't possible), Apify (fetching linked Instagram accounts),
     and Sentry (error reports).</li>
   <li><strong>Legal reasons</strong> — if required by law, or to investigate fraud, abuse or a safety issue, or to protect the rights of users or Jorna.</li>
-  <li><strong>A future company</strong> — when the Operator forms a company to run Jorna, your information and our records, including signed contracts, will transfer to it, as described in Section 18 of the Terms.</li>
+  <li><strong>A future company</strong> — when the Operator forms a company to run Jorna, your information and our records, including signed contracts, will transfer to it, as described in Section 19 of the Terms.</li>
 </ul>
 
 <h2>How long we keep it</h2>
@@ -128,6 +143,8 @@ cross-app tracking.</p>
   <li><strong>Account and profile information</strong> — while your account exists. When you delete it, we delete it or remove what identifies you, except as below.</li>
   <li><strong>Signed contracts and their signing records</strong> — for <span class="fill">FILL: retention period (e.g. 7 years)</span> after the event date, even if either party deletes their account, because both parties may need them to prove or enforce the agreement.</li>
   <li><strong>Unsigned, declined or voided contracts</strong> — while the vendor's account exists.</li>
+  <li><strong>Call audio</strong> — deleted as soon as it's transcribed, or when transcribing fails, and at once if either person stops recording.</li>
+  <li><strong>Call transcripts and the details found in them</strong> — deleted when the vendor sends the next contract version in that conversation, or when either person deletes their account. A record that the call happened (who, when, how long) stays in the conversation.</li>
   <li><strong>Signing codes</strong> — hashed, and unusable after 10 minutes.</li>
   <li><strong>Server logs and error reports</strong> — <span class="fill">FILL: log retention (e.g. 90 days)</span>.</li>
 </ul>
@@ -138,6 +155,7 @@ cross-app tracking.</p>
   <li><strong>Correct your details.</strong> In your account settings, or ask the vendor to update the details on your contract.</li>
   <li><strong>Get a copy.</strong> Email us for a copy of your information. Either party can also ask for a free paper copy of a signed contract.</li>
   <li><strong>Withdraw consent to electronic records</strong> for future contracts by emailing us. It does not undo anything already signed.</li>
+  <li><strong>Stop recording a call.</strong> Tap Stop recording on the call at any time. The call continues, and what was recorded from it is deleted.</li>
   <li><strong>Notifications.</strong> Turn them off in your device settings at any time.</li>
   <li><strong>Google Calendar.</strong> Disconnect it from your vendor calendar screen.</li>
 </ul>
