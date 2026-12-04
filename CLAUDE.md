@@ -44,7 +44,8 @@ other copy. Auth already is shared (`@jorna/shared/lib/auth`); each app's
 
 `main` is protected: branch per change, open a PR, merge once CI is green
 (ask for a review on anything touching auth or money; put `Closes #N` in
-the PR so the board closes its issue). Merging deploys each changed app to
+the PR so the board closes its issue. `docs/WORK-TRACKING.md` explains how
+issues are claimed). Merging deploys each changed app to
 staging (`staging.<project>.pages.dev`, against the staging backend). For
 the vendor app, `Staging checks` (staging-e2e.yml) then run against it, and
 production waits for them to pass and for someone to approve the
