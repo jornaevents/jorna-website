@@ -51,6 +51,8 @@ export default defineConfig({
         NEXT_PUBLIC_API_BASE_URL: MOCK_API_BASE,
         // Calls, and the contract editor's From your calls (e2e/from-the-call).
         NEXT_PUBLIC_CALLS_ENABLED: "true",
+        // On in every deployed build (DECISIONS 2026-12-04).
+        NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED: "true",
       },
     },
     {
