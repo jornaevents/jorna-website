@@ -6,7 +6,8 @@ import {
   customLine,
   lineTotalCents,
   money,
-  packageLine,
+  draftQuantities,
+  packageLines,
   subtotalCents,
   type Draft,
   type LineDraft,
@@ -35,7 +36,9 @@ export function ItemsBlock({
   function addPackage(serviceId: string) {
     const svc = services.find((s) => s.service_id === serviceId);
     if (!svc) return;
-    const patch: Partial<Draft> = { lines: [...draft.lines, packageLine(svc)] };
+    // Priced for the draft's own hours, guests and days, as the backend
+    // prices one function — not at a quantity of 1.
+    const patch: Partial<Draft> = { lines: [...draft.lines, ...packageLines(svc, draftQuantities(draft))] };
     // A package's own terms (backend 0063) beat the vendor-wide defaults the
     // form started from. Only the ones the package sets; the rest stay put.
     if (svc.cancellation_window_hours != null) {

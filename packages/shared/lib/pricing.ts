@@ -73,7 +73,17 @@ export function quantityKey(kind: PriceUnitKind): keyof Quantity | null {
  * quantity, and the rate is already the total.
  */
 export function estimateTotal(
-  service: { price?: number | null; price_unit?: string | null } | null | undefined,
+  service:
+    | {
+        price?: number | null;
+        price_unit?: string | null;
+        /** Per-hour packages: the hours the price always covers. */
+        included_hours?: number | null;
+        /** Per-hour packages: the rate for hours beyond the included ones. */
+        overtime_rate_cents?: number | null;
+      }
+    | null
+    | undefined,
   quantity: Quantity = {},
 ): number | null {
   if (!service) return null;
@@ -94,7 +104,14 @@ export function estimateTotal(
   if (kind === "hour") {
     const h = quantity.hours ?? 0;
     // The backend rejects a window longer than 24h rather than charging for it.
-    return h > 0 && h <= 24 ? rate * h : null;
+    if (!(h > 0 && h <= 24)) return null;
+    // Included hours are a base: a shorter function still pays for them, and
+    // hours past them go at the overtime rate, else the hourly rate.
+    const included = service.included_hours ?? 0;
+    if (included <= 0) return rate * h;
+    const ot = service.overtime_rate_cents ?? 0;
+    const extraRate = ot > 0 ? ot / 100 : rate;
+    return Math.round((rate * included + extraRate * Math.max(h - included, 0)) * 100) / 100;
   }
   if (kind === "performer") {
     const p = quantity.performers ?? 0;

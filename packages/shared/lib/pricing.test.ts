@@ -17,6 +17,19 @@ describe("estimateTotal", () => {
     );
   });
 
+  it("prices included hours as a base, with extra hours at the overtime rate", () => {
+    const pkg = { price: 350, price_unit: "hour", included_hours: 4 };
+    // A shorter function still pays the base.
+    expect(estimateTotal(pkg, { hours: 3 })).toBe(1400);
+    expect(estimateTotal(pkg, { hours: 4 })).toBe(1400);
+    // No overtime rate: extra hours at the hourly rate.
+    expect(estimateTotal(pkg, { hours: 6 })).toBe(2100);
+    // An overtime rate: extra hours at that.
+    expect(estimateTotal({ ...pkg, overtime_rate_cents: 40000 }, { hours: 6 })).toBe(2200);
+    // Still unknown without hours.
+    expect(estimateTotal(pkg, {})).toBeNull();
+  });
+
   it("rejects an hours quantity over 24, matching the backend's booking-window limit", () => {
     expect(estimateTotal({ price: 200, price_unit: "per hour" }, { hours: 25 })).toBeNull();
   });

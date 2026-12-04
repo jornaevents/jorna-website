@@ -9,7 +9,10 @@ import {
   customLine,
   dueDateOf,
   money,
+  draftQuantities,
+  lineTotalCents,
   packageLine,
+  packageLines,
   packageTemplate,
   warningsByStep,
   withCancellationSection,
@@ -375,6 +378,66 @@ describe("editor checks (web #166)", () => {
 
   it("puts a package's included hours in its line", () => {
     expect(packageLine({ service_id: "s", name: "Coverage", price: 2500, included_hours: 5 }).description).toBe("5 hours included");
+  });
+
+  it("prices a package line for the draft's own hours, guests and days, not at 1", () => {
+    const q = draftQuantities({ guestCount: "200", timeStart: "17:00", timeEnd: "22:00", dateIso: "2030-03-10", dateEnd: "2030-03-11", multiDay: true });
+    expect(q).toEqual({ guests: 200, hours: 5, days: 2 });
+    const pkg = (price_unit: string, extra = {}) => ({ service_id: "s", name: "P", price: 100, price_unit, ...extra });
+    expect(packageLine(pkg("hour"), q).quantity).toBe("5");
+    expect(packageLine(pkg("person"), q).quantity).toBe("200");
+    expect(packageLine(pkg("day"), q).quantity).toBe("2");
+    expect(packageLine(pkg("event"), q).quantity).toBe("1");
+    // Not known yet: blank for the vendor to fill in, not one hour.
+    expect(packageLine(pkg("hour")).quantity).toBe("");
+    expect(packageLine(pkg("person")).quantity).toBe("");
+  });
+
+  it("sells at least a per-hour package's included hours, with extra hours at its overtime rate", () => {
+    const pkg = { service_id: "s", name: "DJ", price: 350, price_unit: "hour", included_hours: 4 };
+    expect(packageLine(pkg).quantity).toBe("4");
+    expect(packageLine(pkg, { hours: 3 }).quantity).toBe("4");
+    // No overtime rate: one line at the hourly rate.
+    expect(packageLines(pkg, { hours: 6 }).map((l) => l.quantity)).toEqual(["6"]);
+    // Its own overtime rate: the base, then the extra hours at that rate.
+    const lines = packageLines({ ...pkg, overtime_rate_cents: 40000 }, { hours: 6 });
+    expect(lines.map((l) => [l.kind, l.unit, l.price, l.quantity])).toEqual([
+      ["package", "hour", "350", "4"],
+      ["custom", "hour", "400", "2"],
+    ]);
+    expect(lines.reduce((sum, l) => sum + lineTotalCents(l), 0)).toBe(220000);
+  });
+});
+
+describe("package templates fill quantities from the draft", () => {
+  const dj = { service_id: "dj", name: "DJ", price: 350, price_unit: "hour", included_hours: 4 };
+  const food = { service_id: "food", name: "Dinner", price: 85, price_unit: "per head" };
+
+  it("leaves a rate-priced package's quantity blank in its own template", () => {
+    expect(packageTemplate(dj).lines?.[0].quantity).toBe("");
+    expect(packageTemplate(food).lines?.[0].quantity).toBe("");
+    expect(packageTemplate({ service_id: "f", name: "Flat", price: 900, price_unit: "event" }).lines?.[0].quantity).toBe("1");
+  });
+
+  it("prices the applied template for the draft's hours and guests, as adding the package does", () => {
+    const draft = { ...emptyDraft(), timeStart: "17:00", timeEnd: "23:00", guestCount: "120" };
+    const withOt = { ...dj, overtime_rate_cents: 40000 };
+    const applied = applyTemplate(draft, packageTemplate(withOt), [withOt]);
+    expect(applied.lines.map((l) => [l.kind, l.price, l.quantity])).toEqual([
+      ["package", "350", "4"],
+      ["custom", "400", "2"],
+    ]);
+    expect(applyTemplate(draft, packageTemplate(food), [food]).lines[0].quantity).toBe("120");
+    // No overtime rate: one line for all six hours.
+    expect(applyTemplate(draft, packageTemplate(dj), [dj]).lines.map((l) => l.quantity)).toEqual(["6"]);
+  });
+
+  it("keeps the included hours with no times yet, and a quantity the vendor typed", () => {
+    expect(applyTemplate(emptyDraft(), packageTemplate(dj), [dj]).lines[0].quantity).toBe("4");
+    expect(applyTemplate(emptyDraft(), packageTemplate(food), [food]).lines[0].quantity).toBe("");
+    const typed = { ...packageTemplate(food), lines: [{ ...packageTemplate(food).lines![0], quantity: "50" }] };
+    const draft = { ...emptyDraft(), guestCount: "120" };
+    expect(applyTemplate(draft, typed, [food]).lines[0].quantity).toBe("50");
   });
 });
 
