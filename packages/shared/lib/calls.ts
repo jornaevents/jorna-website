@@ -17,6 +17,8 @@ export interface CallInfo {
   message_id?: string | null;
   created_at: string;
   answered_at?: string | null;
+  /** When either browser reported the audio connected. */
+  connected_at?: string | null;
   ended_at?: string | null;
   duration_seconds?: number | null;
   /** On calls from /calls/incoming. */
@@ -53,6 +55,17 @@ export function declineCall(callId: string) {
 
 export function endCall(callId: string) {
   return apiFetch<{ call: CallInfo }>(`/calls/${callId}/end`, { method: "POST" });
+}
+
+/** This browser's audio connected (backend DECISIONS #66): a call answered
+ * but never connected is ended after two minutes, so it can't block the chat. */
+export function markCallConnected(callId: string) {
+  return apiFetch<{ call: CallInfo }>(`/calls/${callId}/connected`, { method: "POST" });
+}
+
+/** The chat's ringing or live call, if any. */
+export function activeCall(conversationId: string) {
+  return apiFetch<{ call: CallInfo | null }>(`/conversations/${conversationId}/calls/active`);
 }
 
 export function sendCallSignal(callId: string, data: CallSignal) {
