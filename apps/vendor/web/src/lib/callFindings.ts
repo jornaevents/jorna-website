@@ -1,7 +1,8 @@
 // "From the call" beside the contract (voice calls step 6, backend DECISIONS
 // #64): what a chat's calls said about the contract, found by a model and
 // checked by the backend, each with the few transcript lines it rests on.
-// Use puts a value on the contract; nothing changes until the vendor taps it.
+// Use puts a value on the contract (a request goes on its Special requests
+// section); nothing changes until the vendor taps it.
 //
 // Pure, so each rule can be tested. Findings of a kind Mentioned in chat
 // already knows (date, times, guests, hours, add-on, price, discount) go
@@ -16,6 +17,7 @@ import {
 } from "@jorna/shared/lib/contractDraft";
 import type { Mention } from "./chatMentions";
 import { mentionPatch } from "./mentionUse";
+import { addSpecialRequest } from "./specialRequests";
 import type { ServiceItem } from "./types";
 
 export type FindingField =
@@ -126,7 +128,8 @@ const AS_MENTION: Partial<Record<FindingField, Mention["kind"]>> = {
 };
 
 /** What Use changes on the contract as it stands, or null (nothing to
- *  change, or not something to apply: a turned-down value, a request). */
+ *  change, or a turned-down value). A request goes on the contract's Special
+ *  requests section, in the model's short wording, for the vendor to edit. */
 export function findingPatch(f: CallFinding, draft: Draft, services: ServiceItem[]): Partial<Draft> | null {
   if (f.status === "turned_down") return null;
   const kind = AS_MENTION[f.field];
@@ -174,8 +177,9 @@ export function findingPatch(f: CallFinding, draft: Draft, services: ServiceItem
       return draft.cancellationDays === f.value ? null : { cancellationDays: f.value };
     case "overtime_rate":
       return draft.overtimeRate === f.value ? null : { overtimeRate: f.value };
+    case "special_request":
+      return addSpecialRequest(draft, f.value);
     default:
-      // A special request is shown for the vendor to word themselves.
       return null;
   }
 }

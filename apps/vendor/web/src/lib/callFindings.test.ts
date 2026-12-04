@@ -65,9 +65,20 @@ describe("findingPatch", () => {
     ]);
   });
 
-  it("never applies a turned-down value or a special request", () => {
+  it("never applies a turned-down value", () => {
     expect(findingPatch(f("guests", "200", { status: "turned_down" }), emptyDraft(), SERVICES)).toBeNull();
-    expect(findingPatch(f("special_request", "Vegetarian menu"), emptyDraft(), SERVICES)).toBeNull();
+    expect(findingPatch(f("special_request", "Vegetarian menu", { status: "turned_down" }), emptyDraft(), SERVICES)).toBeNull();
+  });
+
+  it("puts a request on the Special requests section, adding a line once it exists", () => {
+    const first = findingPatch(f("special_request", "Five tiers, pink and white"), emptyDraft(), SERVICES);
+    expect(first?.clauses).toEqual([expect.objectContaining({ title: "Special requests", body: "Five tiers, pink and white" })]);
+    expect(first?.layout?.some((b) => b.id === first?.clauses?.[0].key)).toBe(true);
+    const draft = { ...emptyDraft(), ...first } as Draft;
+    const second = findingPatch(f("special_request", "Statue of the couple on top", { status: "proposed_by_client" }), draft, SERVICES);
+    expect(second?.clauses?.[0].body).toBe("Five tiers, pink and white\nStatue of the couple on top");
+    expect(second?.layout).toBeUndefined();
+    expect(findingPatch(f("special_request", "five tiers, pink and white"), draft, SERVICES)).toBeNull();
   });
 });
 

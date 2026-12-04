@@ -75,6 +75,35 @@ test.describe("from your calls", () => {
     ]);
   });
 
+  test("Use puts a request on the Special requests section, one line each", async ({ page, api }) => {
+    await loginAs(page, api);
+    mockEditor(api, {
+      findings: [
+        {
+          finding_id: "r1", field: "special_request", value: "Five tiers, pink and white", ref_id: null, status: "agreed", said_by: "client",
+          lines: [line("client", "0:36", "My wedding cake needs to be five tiers.")],
+        },
+        {
+          finding_id: "r2", field: "special_request", value: "Statue of the couple on top", ref_id: null, status: "proposed_by_client", said_by: "client",
+          lines: [line("client", "1:00", "There has to be a giant statue of me and my husband on the top.")],
+        },
+      ],
+      open_questions: [],
+      pending: false,
+    });
+
+    await page.goto("contracts/new/?conversation=c1&scratch=1");
+
+    const list = page.getByRole("list", { name: "From your calls" });
+    await list.getByRole("button", { name: "Use Five tiers, pink and white" }).click();
+    await list.getByRole("button", { name: "Use Statue of the couple on top" }).click();
+    // One section, both requests on it.
+    await expect(page.getByLabel("Section text").filter({ hasText: "Statue" })).toHaveCount(1);
+    await expect(page.getByLabel("Section text").filter({ hasText: "Five tiers" })).toHaveValue(
+      "Five tiers, pink and white\nStatue of the couple on top",
+    );
+  });
+
   test("says when a call is still being transcribed, and shows nothing without calls", async ({ page, api }) => {
     await loginAs(page, api);
     mockEditor(api, { findings: [], open_questions: [], pending: true });

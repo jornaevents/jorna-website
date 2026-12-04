@@ -118,7 +118,7 @@ import { mentionPatch } from "@/lib/mentionUse";
 import { FromTheCall } from "@/components/contract-editor/FromTheCall";
 import { findingPatch, agreedPatch, type CallFindings } from "@/lib/callFindings";
 import { CALLS_ENABLED } from "@jorna/shared/lib/flags";
-import { hasSpecialRequests, specialRequestsClause } from "@/lib/specialRequests";
+import { addSpecialRequest } from "@/lib/specialRequests";
 import { SPECIAL_REQUESTS_ENABLED } from "@jorna/shared/lib/flags";
 
 // What a template leaves to each contract made from it.
@@ -1317,14 +1317,14 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
               <p className="mt-2 whitespace-pre-wrap border-l-2 border-line pl-3">{fromInquiry.note}</p>
             ) : null}
             {SPECIAL_REQUESTS_ENABLED && fromInquiry.note ? (
-              hasSpecialRequests(draft) ? (
+              addSpecialRequest(draft, fromInquiry.note) === null ? (
                 <p className="mt-2 text-xs text-ink-faint">Added as a Special requests section. Edit or remove it below.</p>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    const clause = specialRequestsClause(fromInquiry.note);
-                    if (clause) setDraft((d) => ({ ...d, ...insertClause(d, clause) }));
+                    const note = fromInquiry.note;
+                    if (note) setDraft((d) => ({ ...d, ...addSpecialRequest(d, note) }));
                   }}
                   className="mt-2 text-sm font-semibold text-gold hover:underline"
                 >
