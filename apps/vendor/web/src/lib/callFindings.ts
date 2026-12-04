@@ -15,9 +15,10 @@ import {
   presetSchedule,
   totalCents,
   type Draft,
+  type LineDraft,
 } from "@jorna/shared/lib/contractDraft";
 import type { Mention } from "./chatMentions";
-import { mentionPatch } from "./mentionUse";
+import { EXTRA_HOURS, mentionPatch } from "./mentionUse";
 import { addSpecialRequest } from "./specialRequests";
 import type { ServiceItem } from "./types";
 
@@ -163,10 +164,20 @@ export function findingPatch(f: CallFinding, draft: Draft, services: ServiceItem
       // Priced for the contract's own hours, guests and days, as Add package
       // does: a per-hour package isn't one hour, or a blank $0 line.
       const [line, ...extra] = packageLines(service, draftQuantities(draft));
+      if (!current) return { lines: [line, ...extra, ...draft.lines] };
+      // What came with the old package goes with it: its add-ons, and the
+      // extra hours priced at its overtime rate (its own line, or Mentioned
+      // in chat's), else the client pays the old package's overtime too.
+      const oldExtras = new Set([EXTRA_HOURS, `Extra hours (${current.name})`]);
+      const cameWithOld = (l: LineDraft) =>
+        (l.kind === "addon" && l.serviceId === current.serviceId) || (l.kind === "custom" && oldExtras.has(l.name));
+      // The saved line's id stays, so a revision's diff shows the package
+      // changed rather than one removed and another added.
+      const swapped: LineDraft = { ...line, key: current.key, ...(current.id ? { id: current.id } : {}) };
       return {
-        lines: current
-          ? draft.lines.flatMap((l) => (l.key === current.key ? [{ ...line, key: current.key }, ...extra] : [l]))
-          : [line, ...extra, ...draft.lines],
+        lines: draft.lines
+          .filter((l) => l.key === current.key || !cameWithOld(l))
+          .flatMap((l) => (l.key === current.key ? [swapped, ...extra] : [l])),
       };
     }
     case "deposit": {
@@ -187,8 +198,14 @@ export function findingPatch(f: CallFinding, draft: Draft, services: ServiceItem
   }
 }
 
+/** Findings about the function itself come first, then the package, then
+ *  the rest: a package is priced for the contract's hours, guests and days
+ *  when it goes on, so those have to be there already. */
+const USE_ORDER: Partial<Record<FindingField, number>> = { date: 0, end_date: 0, times: 0, guests: 0, package: 1 };
+
 /** Use all: every agreed finding, each applied to the contract as the ones
- *  before it left it. Null when none would change anything. */
+ *  before it left it (when, then package, then the rest; USE_ORDER). Null
+ *  when none would change anything. */
 export function agreedPatch(
   findings: CallFinding[],
   draft: Draft,
@@ -197,13 +214,15 @@ export function agreedPatch(
   let next = draft;
   const patch: Partial<Draft> = {};
   const used: CallFinding[] = [];
-  for (const f of findings) {
-    if (f.status !== "agreed") continue;
+  const agreed = findings.filter((f) => f.status === "agreed");
+  const rank = (f: CallFinding) => USE_ORDER[f.field] ?? 2;
+  for (const f of [...agreed].sort((a, b) => rank(a) - rank(b))) {
     const p = findingPatch(f, next, services);
     if (!p) continue;
     next = { ...next, ...p };
     Object.assign(patch, p);
     used.push(f);
   }
-  return used.length ? { patch, used } : null;
+  // Reported in the call's own order, as the panel lists them.
+  return used.length ? { patch, used: agreed.filter((f) => used.includes(f)) } : null;
 }

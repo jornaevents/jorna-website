@@ -177,10 +177,14 @@ export function money(cents: number): string {
 
 // ── Items ────────────────────────────────────────────────────────────
 
-/** A package's add-on and package units map onto a line's; a package's
- *  "performer" unit is counted like an item. */
+/** A package's add-on and package units map onto a line's, read the way
+ *  the quantity is (priceUnitKind), so "per hour" or "head" get the unit
+ *  their quantity counts. A "performer" unit, or one it doesn't know, is
+ *  counted like an item. */
 function lineUnit(unit: string | null | undefined): LineUnit {
-  return unit === "person" || unit === "hour" || unit === "day" ? unit : unit === "event" || !unit ? "event" : "item";
+  if (!unit || unit.trim().toLowerCase() === "event") return "event";
+  const kind = priceUnitKind(unit);
+  return kind === "person" || kind === "hour" || kind === "day" ? kind : kind === "event" && /event/i.test(unit) ? "event" : "item";
 }
 
 /** What the draft says about the function, for pricing a package line. */
@@ -898,7 +902,7 @@ export function fromContract(c: ContractTermsSource): Draft {
  * count whatever the unit, so a per-hour request with no times yet and 150
  * guests opened as 150 hours.
  */
-export function fromRequest(b: RequestSource): Draft {
+export function fromRequest(b: RequestSource, service?: PackageSource | null): Draft {
   const pending = Boolean(b.price_pending_quantity);
   const when = {
     dateIso: b.date_iso ?? "",
@@ -908,30 +912,44 @@ export function fromRequest(b: RequestSource): Draft {
     timeEnd: b.time_end ?? "",
     guestCount: b.guest_count ? String(b.guest_count) : "",
   };
-  const pendingQuantity = () =>
-    packageLine(
-      { service_id: b.service_id ?? "", name: b.service_name ?? "Package", price: b.price, price_unit: b.price_unit },
+  // Priced as Add package prices the package: at the request's rate and
+  // unit, with the package's included hours and overtime when the vendor's
+  // package is known, so a 4-hours-included package never opens at 2.
+  const pendingLines = (): LineDraft[] => {
+    const [line, ...extra] = packageLines(
+      {
+        service_id: b.service_id ?? "",
+        name: b.service_name ?? service?.name ?? "Package",
+        price: b.price,
+        price_unit: b.price_unit,
+        included_hours: service?.included_hours ?? null,
+        overtime_rate_cents: service?.overtime_rate_cents ?? null,
+      },
       draftQuantities(when),
-    ).quantity;
+    );
+    return [line, ...extra];
+  };
   return {
     ...emptyDraft(),
     ...when,
     clientName: b.client_name ?? "",
     location: b.location === "TBD" ? "" : (b.location ?? ""),
-    lines: b.service_id
-      ? [
-          {
-            key: newKey(),
-            kind: "package",
-            serviceId: b.service_id,
-            addonId: null,
-            name: b.service_name ?? "Package",
-            unit: pending ? lineUnit(b.price_unit) : "event",
-            price: String(b.price),
-            quantity: pending ? pendingQuantity() : "1",
-          },
-        ]
-      : [],
+    lines: !b.service_id
+      ? []
+      : pending
+        ? pendingLines()
+        : [
+            {
+              key: newKey(),
+              kind: "package",
+              serviceId: b.service_id,
+              addonId: null,
+              name: b.service_name ?? "Package",
+              unit: "event",
+              price: String(b.price),
+              quantity: "1",
+            },
+          ],
   };
 }
 

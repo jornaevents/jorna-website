@@ -262,6 +262,21 @@ describe("fromRequest", () => {
     const days = fromRequest(request({ price: 900, price_unit: "day", price_pending_quantity: true, date_end: "2030-06-03" }));
     expect(days.lines[0]).toMatchObject({ unit: "day", quantity: "3" });
   });
+
+  it("gives a pending line the unit its quantity counts, for free-text units too", () => {
+    const perHour = fromRequest(request({ price: 200, price_unit: "per hour", price_pending_quantity: true }));
+    expect(perHour.lines[0]).toMatchObject({ unit: "hour", quantity: "4" });
+    const perHead = fromRequest(request({ price: 45, price_unit: "head", price_pending_quantity: true, guest_count: 150 }));
+    expect(perHead.lines[0]).toMatchObject({ unit: "person", quantity: "150" });
+  });
+
+  it("sells a pending request at least its package's included hours, with the rest at its overtime rate", () => {
+    const dj4 = { service_id: "svc-1", name: "DJ, 4 hours", price: 350, price_unit: "hour", included_hours: 4, overtime_rate_cents: 40000 };
+    const short = fromRequest(request({ price: 350, price_unit: "hour", price_pending_quantity: true, time_start: "18:00", time_end: "20:00" }), dj4);
+    expect(short.lines.map((l) => [l.kind, l.quantity])).toEqual([["package", "4"]]);
+    const long = fromRequest(request({ price: 350, price_unit: "hour", price_pending_quantity: true, time_start: "17:00", time_end: "23:00" }), dj4);
+    expect(long.lines.map((l) => [l.kind, l.quantity, l.price])).toEqual([["package", "4", "350"], ["custom", "2", "400"]]);
+  });
 });
 
 describe("describeWhen", () => {

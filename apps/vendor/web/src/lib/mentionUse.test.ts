@@ -40,6 +40,24 @@ describe("mentionPatch", () => {
     expect(again?.lines?.filter((l) => l.name === EXTRA_HOURS).map((l) => l.quantity)).toEqual(["3"]);
   });
 
+  it("hours on a per-hour package with included hours and its own overtime split, never counted twice", () => {
+    const DJ4 = {
+      service_id: "dj4", vendor_id: "v", name: "DJ, 4 hours", price: 350, price_unit: "hour", included_hours: 4,
+      overtime_rate_cents: 40000, status: "active", add_ons: [],
+    } as unknown as ServiceItem;
+    const lines: LineDraft[] = [
+      pkgLine({ serviceId: "dj4", name: "DJ, 4 hours", unit: "hour", price: "350", quantity: "4" }),
+      { key: "ot", kind: "custom", serviceId: null, addonId: null, name: "Extra hours (DJ, 4 hours)", unit: "hour", price: "400", quantity: "2" },
+    ];
+    const longer = mentionPatch(mention("hours", "7"), draftWith({ lines }), [DJ4]);
+    expect(longer?.lines?.map((l) => [l.name, l.quantity])).toEqual([["DJ, 4 hours", "4"], ["Extra hours (DJ, 4 hours)", "3"]]);
+    // Back within what's included: the extra hours go.
+    const shorter = mentionPatch(mention("hours", "4"), draftWith({ lines }), [DJ4]);
+    expect(shorter?.lines?.map((l) => [l.name, l.quantity])).toEqual([["DJ, 4 hours", "4"]]);
+    // Already so: nothing to do.
+    expect(mentionPatch(mention("hours", "6"), draftWith({ lines }), [DJ4])).toBeNull();
+  });
+
   it("hours within what's included, or with no package, change nothing", () => {
     expect(mentionPatch(mention("hours", "3"), draftWith(), SERVICES)).toBeNull();
     expect(mentionPatch(mention("hours", "6"), draftWith({ lines: [] }), SERVICES)).toBeNull();
