@@ -25,6 +25,9 @@ import { loadAttention } from "@/lib/attention";
 import { getUnreadCount } from "@/lib/jorna";
 import { clientAppUrl } from "@/lib/clientApp";
 
+/** How often the Messages badge re-checks while the page sits still. */
+const UNREAD_POLL_MS = 20_000;
+
 export interface NavItem {
   href: string;
   label: string;
@@ -273,6 +276,22 @@ export function useAppNav(): {
     };
   }, [user, pathname]);
 
+  // A new message arrives without any navigation, so the badge also re-checks
+  // every 20s while the tab is in view and as soon as it comes back into view.
+  const [unreadTick, setUnreadTick] = useState(0);
+  useEffect(() => {
+    if (!user) return;
+    const bump = () => {
+      if (document.visibilityState === "visible") setUnreadTick((t) => t + 1);
+    };
+    const timer = window.setInterval(bump, UNREAD_POLL_MS);
+    document.addEventListener("visibilitychange", bump);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", bump);
+    };
+  }, [user]);
+
   // Same re-check-on-navigation shape as attention above, but its own request:
   // unread count isn't part of what lib/attention derives, so it can't share
   // that cache.
@@ -286,7 +305,7 @@ export function useAppNav(): {
     return () => {
       cancelled = true;
     };
-  }, [user, pathname]);
+  }, [user, pathname, unreadTick]);
 
   const mine = <T,>(got: { userId: string; value: T } | null, fallback: T): T =>
     user && got?.userId === user.user_id ? got.value : fallback;

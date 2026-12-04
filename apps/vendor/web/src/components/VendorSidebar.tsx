@@ -29,6 +29,9 @@ import { useOverlay } from "@jorna/shared/components/useOverlay";
 import { Icon, type IconName } from "@/components/vendor/Icon";
 import "@/app/vendor-shell.css";
 
+/** How often the Messages badge re-checks while the page sits still. */
+const UNREAD_POLL_MS = 20_000;
+
 interface SidebarItem {
   href: string;
   label: string;
@@ -277,6 +280,26 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
       window.removeEventListener(BOOKINGS_SEEN_EVENT, loadNew);
     };
   }, [pathname, dataVersion, signedIn]);
+
+  // A new message arrives without any navigation, so the Messages badge also
+  // re-checks every 20s while the tab is in view and as soon as it's back.
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    const recheck = () => {
+      if (document.visibilityState !== "visible") return;
+      unreadDirect(true)
+        .then((r) => !cancelled && setMessagesBadge(r.unread_count))
+        .catch(() => {});
+    };
+    const timer = window.setInterval(recheck, UNREAD_POLL_MS);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [signedIn]);
 
   const name = vendorName(vendor);
   const category = vendor?.category ? categoryLabel(vendor.subcategory || vendor.category) : null;
