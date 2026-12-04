@@ -6,9 +6,10 @@
 // /calls/incoming every few seconds instead. Chat headers only hold a Call
 // button (CallButton), which starts a call through this.
 //
-// Recording consent is asked before audio connects, of each person: the
-// caller when calling, the other side when answering. Either may say no and
-// still talk; the call is then never recorded.
+// Calls are recorded by default (backend DECISIONS #68): the Terms say so,
+// and every call shows RECORDING_NOTICE before and during it. Either person
+// can stop recording at any time; the call goes on, and what was recorded
+// is deleted.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../../lib/api";
@@ -17,6 +18,7 @@ import {
   activeCall,
   answerCall,
   declineCall,
+  stopRecording,
   endCall,
   formatCallTime,
   getCall,
@@ -37,10 +39,10 @@ export type CallPhase =
   // The chat already has a call this window isn't in (another tab, another
   // device, or one that never connected): offer to end it first.
   | "occupied"
-  | "consent-out"
+  // Checking the chat, getting the microphone, ringing out.
+  | "starting"
   | "ringing-out"
   | "incoming"
-  | "consent-in"
   | "connecting"
   | "live"
   | "ended";
@@ -70,9 +72,10 @@ export function useCalls() {
   return useContext(CallContext);
 }
 
-// Wording the consent records point at (backend CALL_CONSENT_VERSION).
-export const CONSENT_TEXT =
-  "This call will be recorded and transcribed to suggest contract details. Neither of you will see the transcript, and it's deleted when the next contract version is sent.";
+// The notice every call shows (backend DECISIONS #68, CALL_CONSENT_VERSION):
+// the Terms say calls are recorded, and staying on after this is the consent.
+export const RECORDING_NOTICE =
+  "This call is recorded and transcribed to suggest contract details. Either of you can stop recording.";
 
 const POLL_INCOMING_MS = 4000;
 const POLL_CALL_MS = 3000;
@@ -103,6 +106,8 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   const [busy, setBusy] = useState(false);
   // The chat's call this window isn't part of, while "occupied" asks about it.
   const [occupied, setOccupied] = useState<CallInfo | null>(null);
+  // Someone stopped recording on this call (either side).
+  const [optedOut, setOptedOut] = useState(false);
 
   const phaseRef = useRef<CallPhase>("idle");
   const callRef = useRef<CallInfo | null>(null);
@@ -137,6 +142,7 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
       setCall(null);
       setTarget(null);
       setMuted(false);
+      setOptedOut(false);
       setLiveSince(null);
       setBusy(false);
       setNotice(message);
@@ -184,6 +190,12 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
       if (!current || c.call_id !== current.call_id) return;
       callRef.current = c;
       setCall(c);
+      // The other side stopped recording: send nothing more.
+      if (!c.recording && c.status === "live" && recorder.current) {
+        recorder.current.discard();
+        recorder.current = null;
+        setOptedOut(true);
+      }
       const mine = c.caller_user_id === userId;
       if (c.status === "live" && mine && phaseRef.current === "ringing-out") {
         setPhase("connecting");
@@ -245,41 +257,45 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
 
   // ── Outgoing ───────────────────────────────────────────────────────
 
-  const start = useCallback(
-    (t: CallTarget) => {
-      if (!enabled || phaseRef.current !== "idle") return;
-      setTarget(t);
-      setPeer(t.name);
-      peerRef.current = t.name;
-      setNotice(null);
-      setBusy(true);
-      setPhase("consent-out");
-      // A call this window isn't in (the chat shows "in progress") would
-      // refuse the new one: ask about it first.
-      activeCall(t.conversationId)
-        .then(({ call: other }) => {
-          if (phaseRef.current !== "consent-out") return;
-          if (other) {
-            setOccupied(other);
-            setPhase("occupied");
-          }
-        })
-        .catch(() => {})
-        .finally(() => setBusy(false));
-    },
-    [enabled, setPhase],
-  );
+  // Not a useCallback: it hands off to placeCall, which uses this render's
+  // socket and session helpers.
+  function start(t: CallTarget) {
+    if (!enabled || phaseRef.current !== "idle") return;
+    setTarget(t);
+    setPeer(t.name);
+    peerRef.current = t.name;
+    setNotice(null);
+    setOptedOut(false);
+    setPhase("starting");
+    // A call this window isn't in (the chat shows "in progress") would
+    // refuse the new one: ask about it first.
+    activeCall(t.conversationId)
+      .then(({ call: other }) => {
+        if (phaseRef.current !== "starting") return;
+        if (other) {
+          setOccupied(other);
+          setPhase("occupied");
+        } else placeCall(t);
+      })
+      .catch(() => {
+        if (phaseRef.current === "starting") placeCall(t);
+      });
+  }
 
   function endOtherAndCall() {
     const other = occupied;
-    if (!other) return;
+    const t = target;
+    if (!other || !t) return;
     setBusy(true);
     endCall(other.call_id)
       .catch(() => {})
       .finally(() => {
         setOccupied(null);
         setBusy(false);
-        if (phaseRef.current === "occupied") setPhase("consent-out");
+        if (phaseRef.current === "occupied") {
+          setPhase("starting");
+          placeCall(t);
+        }
       });
   }
 
@@ -288,21 +304,18 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
     finish(null);
   }
 
-  function placeCall(consent: boolean) {
-    if (!target) return;
-    setBusy(true);
+  function placeCall(t: CallTarget) {
     let stream: MediaStream | null = null;
     getMicrophone()
       .then((s) => {
         stream = s;
-        return openSocket(target.conversationId);
+        return openSocket(t.conversationId);
       })
-      .then(() => startCall(target.conversationId, consent))
+      .then(() => startCall(t.conversationId, true))
       .then((res) => {
         callRef.current = res.call;
         setCall(res.call);
         makeSession(res.ice_servers, stream!, res.call.call_id);
-        setBusy(false);
         setPhase("ringing-out");
       })
       .catch((err) => {
@@ -311,9 +324,26 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
       });
   }
 
+  // Either person, while it rings or runs (backend DECISIONS #68). The
+  // backend deletes what was uploaded; nothing more is sent from here.
+  function stopRec() {
+    const c = callRef.current;
+    if (!c) return;
+    setOptedOut(true);
+    recorder.current?.discard();
+    recorder.current = null;
+    stopRecording(c.call_id)
+      .then((res) => {
+        if (callRef.current?.call_id !== res.call.call_id) return;
+        callRef.current = res.call;
+        setCall(res.call);
+      })
+      .catch(() => {});
+  }
+
   // ── Incoming ───────────────────────────────────────────────────────
 
-  function pickUp(consent: boolean) {
+  function pickUp() {
     const c = callRef.current;
     if (!c) return;
     setBusy(true);
@@ -325,7 +355,7 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
         // our answer lands, and it mustn't arrive to a closed socket.
         return openSocket(c.conversation_id);
       })
-      .then(() => answerCall(c.call_id, consent))
+      .then(() => answerCall(c.call_id, true))
       .then((res) => {
         callRef.current = res.call;
         setCall(res.call);
@@ -381,7 +411,7 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   // While it rings, the record's own state, in case a socket frame is missed:
   // answered, declined, or the caller gave up.
   useEffect(() => {
-    if (phase !== "ringing-out" && phase !== "incoming" && phase !== "consent-in") return;
+    if (phase !== "ringing-out" && phase !== "incoming") return;
     const timer = setInterval(() => {
       const c = callRef.current;
       if (!c) return;
@@ -420,8 +450,13 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   }, [userId]);
 
   const conversationId = call?.conversation_id ?? target?.conversationId ?? null;
+  // Recorded unless someone stopped it. While it rings the backend hasn't
+  // decided yet (it does on answer), so the notice shows from the start.
+  const recordingOn =
+    !optedOut &&
+    (phase === "starting" || phase === "ringing-out" ? true : (phase === "connecting" || phase === "live") && !!call?.recording);
   const status =
-    phase === "ringing-out"
+    phase === "starting" || phase === "ringing-out"
       ? "Calling…"
       : phase === "connecting"
         ? "Connecting…"
@@ -468,48 +503,6 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
         </div>
       ) : null}
 
-      {phase === "consent-out" || phase === "consent-in" ? (
-        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Record this call?"
-            className="w-full max-w-md rounded-2xl border border-card-edge bg-card p-5 shadow-xl"
-          >
-            <h2 className="font-serif text-lg font-bold text-ink">
-              {phase === "consent-out" ? `Call ${peer}` : `Answer ${peer}`}
-            </h2>
-            <p className="mt-2 text-sm text-ink-soft">{CONSENT_TEXT}</p>
-            <div className="mt-5 grid gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => (phase === "consent-out" ? placeCall(true) : pickUp(true))}
-                className="rounded-full bg-maroon px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
-              >
-                {phase === "consent-out" ? "Agree and call" : "Agree and answer"}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => (phase === "consent-out" ? placeCall(false) : pickUp(false))}
-                className="rounded-full border border-card-edge px-4 py-2.5 text-sm font-semibold text-ink hover:border-gold disabled:opacity-60"
-              >
-                {phase === "consent-out" ? "Call without recording" : "Answer without recording"}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => (phase === "consent-out" ? finish(null) : decline())}
-                className="px-4 py-2 text-sm font-semibold text-ink-soft hover:text-ink disabled:opacity-60"
-              >
-                {phase === "consent-out" ? "Cancel" : "Decline"}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {phase === "incoming" ? (
         <div
           role="alertdialog"
@@ -519,7 +512,10 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-maroon text-white">
             ☎
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{peer} is calling</p>
+          <span className="grid min-w-0 flex-1">
+            <strong className="truncate text-sm text-ink">{peer} is calling</strong>
+            <span className="text-xs text-ink-soft">Calls are recorded and transcribed</span>
+          </span>
           <button
             type="button"
             onClick={decline}
@@ -529,7 +525,7 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
           </button>
           <button
             type="button"
-            onClick={() => setPhase("consent-in")}
+            onClick={pickUp}
             className="rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
           >
             Answer
@@ -537,12 +533,17 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
         </div>
       ) : null}
 
-      {phase === "ringing-out" || phase === "connecting" || phase === "live" || phase === "ended" ? (
+      {phase === "starting" ||
+      phase === "ringing-out" ||
+      phase === "connecting" ||
+      phase === "live" ||
+      phase === "ended" ? (
         <div
           role="region"
           aria-label="Call"
-          className="fixed inset-x-3 top-3 z-[60] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-card-edge bg-card p-3 shadow-xl"
+          className="fixed inset-x-3 top-3 z-[60] mx-auto grid max-w-md gap-2 rounded-2xl border border-card-edge bg-card p-3 shadow-xl"
         >
+          <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
             className={`grid size-10 shrink-0 place-items-center rounded-full text-white ${phase === "live" ? "bg-green" : "bg-maroon"}`}
@@ -553,11 +554,13 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
             <strong className="truncate text-sm text-ink">{peer}</strong>
             <span className="flex items-center gap-2 text-xs text-ink-soft">
               <span role="status">{status}</span>
-              {phase === "live" && call?.recording ? (
+              {recordingOn ? (
                 <span className="inline-flex items-center gap-1 text-maroon">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                   Recording
                 </span>
+              ) : optedOut && phase !== "ended" ? (
+                <span>Not recorded</span>
               ) : null}
             </span>
           </span>
@@ -583,6 +586,17 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
               Hang up
             </button>
           )}
+          </div>
+          {recordingOn ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-soft">
+              <span>{RECORDING_NOTICE}</span>
+              {phase === "starting" ? null : (
+                <button type="button" onClick={stopRec} className="font-semibold text-maroon hover:underline">
+                  Stop recording
+                </button>
+              )}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </CallContext.Provider>

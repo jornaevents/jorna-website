@@ -42,6 +42,8 @@ export class CallRecorder {
   // Pieces go up one at a time, in order: the backend joins them as one file.
   private queue: Promise<unknown> = Promise.resolve();
   private stopped = false;
+  // Someone stopped recording (backend DECISIONS #68): nothing more goes up.
+  private discarded = false;
 
   constructor(
     private callId: string,
@@ -67,6 +69,7 @@ export class CallRecorder {
   }
 
   private send(blob: Blob | null, final: boolean) {
+    if (this.discarded) return;
     if (!blob?.size && !final) return;
     const piece = { seq: this.seq++, startedAtMs: this.startedAtMs, final, blob };
     this.queue = this.queue.then(() => this.tryUpload(piece, UPLOAD_TRIES));
@@ -81,6 +84,14 @@ export class CallRecorder {
         if (attempt < tries) await new Promise((r) => setTimeout(r, 1000 * attempt));
       }
     }
+  }
+
+  /** Stops without sending anything more: the backend has already deleted
+   *  this call's audio. */
+  discard() {
+    this.discarded = true;
+    this.stopped = true;
+    if (this.recorder && this.recorder.state !== "inactive") this.recorder.stop();
   }
 
   /** Stops, sends the last piece marked final, and resolves once it's up. */

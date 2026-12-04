@@ -12,7 +12,7 @@ export interface CallInfo {
   caller_user_id: string;
   callee_user_id: string;
   status: CallStatus;
-  /** Both people agreed to recording. Nothing is recorded yet (voice calls step 3). */
+  /** Being recorded: decided on answer, false once anyone stops it. */
   recording: boolean;
   message_id?: string | null;
   created_at: string;
@@ -59,6 +59,12 @@ export function endCall(callId: string) {
 
 /** This browser's audio connected (backend DECISIONS #66): a call answered
  * but never connected is ended after two minutes, so it can't block the chat. */
+/** Either person stops recording (backend DECISIONS #68): the call goes on,
+ * and what was recorded is deleted. */
+export function stopRecording(callId: string) {
+  return apiFetch<{ call: CallInfo }>(`/calls/${callId}/stop-recording`, { method: "POST" });
+}
+
 export function markCallConnected(callId: string) {
   return apiFetch<{ call: CallInfo }>(`/calls/${callId}/connected`, { method: "POST" });
 }
