@@ -41,6 +41,7 @@ import {
   getContractProposals,
   getConversation,
   getConversationMessages,
+  getCallFindings,
   proposeFromRequest,
   requestInquiryForm,
   sendContract,
@@ -114,7 +115,10 @@ import { smallButton, todayIso } from "@/components/contract-editor/shared";
 import { MentionedInChat } from "@/components/contract-editor/MentionedInChat";
 import { findMentions, readSinceInquiry, type ChatMessage } from "@/lib/chatMentions";
 import { mentionPatch } from "@/lib/mentionUse";
-import { hasSpecialRequests, specialRequestsClause } from "@/lib/specialRequests";
+import { FromTheCall } from "@/components/contract-editor/FromTheCall";
+import { findingPatch, agreedPatch, type CallFindings } from "@/lib/callFindings";
+import { CALLS_ENABLED } from "@jorna/shared/lib/flags";
+import { addSpecialRequest } from "@/lib/specialRequests";
 import { SPECIAL_REQUESTS_ENABLED } from "@jorna/shared/lib/flags";
 
 // What a template leaves to each contract made from it.
@@ -576,6 +580,22 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
       cancelled = true;
     };
   }, [chatId, isTemplate, user]);
+
+  // What the chat's calls said (voice calls step 6), kept with the chat it's for.
+  const [callFindings, setCallFindings] = useState<{ conversationId: string; data: CallFindings } | null>(null);
+  useEffect(() => {
+    if (!CALLS_ENABLED || !chatId || isTemplate || !user) return;
+    let cancelled = false;
+    getCallFindings(chatId)
+      .then((data) => !cancelled && setCallFindings({ conversationId: chatId, data }))
+      .catch(() => {
+        /* no calls, or calls are off: the editor works the same */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId, isTemplate, user]);
+  const fromCalls = callFindings && callFindings.conversationId === chatId ? callFindings.data : null;
 
   // Worked out with the vendor's add-ons, so a message naming one can add it.
   const mentioned = useMemo(() => {
@@ -1297,14 +1317,14 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
               <p className="mt-2 whitespace-pre-wrap border-l-2 border-line pl-3">{fromInquiry.note}</p>
             ) : null}
             {SPECIAL_REQUESTS_ENABLED && fromInquiry.note ? (
-              hasSpecialRequests(draft) ? (
+              addSpecialRequest(draft, fromInquiry.note) === null ? (
                 <p className="mt-2 text-xs text-ink-faint">Added as a Special requests section. Edit or remove it below.</p>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    const clause = specialRequestsClause(fromInquiry.note);
-                    if (clause) setDraft((d) => ({ ...d, ...insertClause(d, clause) }));
+                    const note = fromInquiry.note;
+                    if (note) setDraft((d) => ({ ...d, ...addSpecialRequest(d, note) }));
                   }}
                   className="mt-2 text-sm font-semibold text-gold hover:underline"
                 >
@@ -1316,6 +1336,14 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
         ) : null}
         {mentioned && (!editing || editing.contract_status === "draft") ? (
           <MentionedInChat mentions={mentioned} patchFor={(m) => mentionPatch(m, draft, services)} onUse={set} />
+        ) : null}
+        {fromCalls ? (
+          <FromTheCall
+            data={fromCalls}
+            patchFor={(f) => findingPatch(f, draft, services)}
+            allAgreed={() => agreedPatch(fromCalls.findings, draft, services)}
+            onUse={set}
+          />
         ) : null}
         {noInquiryFrom && conversationId ? (
           <div role="status" className="mt-3 rounded-lg border border-gold/40 bg-panel px-3 py-3 text-sm text-ink-soft">

@@ -12,11 +12,13 @@ export interface CallInfo {
   caller_user_id: string;
   callee_user_id: string;
   status: CallStatus;
-  /** Both people agreed to recording. Nothing is recorded yet (voice calls step 3). */
+  /** Being recorded: decided on answer, false once anyone stops it. */
   recording: boolean;
   message_id?: string | null;
   created_at: string;
   answered_at?: string | null;
+  /** When either browser reported the audio connected. */
+  connected_at?: string | null;
   ended_at?: string | null;
   duration_seconds?: number | null;
   /** On calls from /calls/incoming. */
@@ -53,6 +55,23 @@ export function declineCall(callId: string) {
 
 export function endCall(callId: string) {
   return apiFetch<{ call: CallInfo }>(`/calls/${callId}/end`, { method: "POST" });
+}
+
+/** This browser's audio connected (backend DECISIONS #66): a call answered
+ * but never connected is ended after two minutes, so it can't block the chat. */
+/** Either person stops recording (backend DECISIONS #68): the call goes on,
+ * and what was recorded is deleted. */
+export function stopRecording(callId: string) {
+  return apiFetch<{ call: CallInfo }>(`/calls/${callId}/stop-recording`, { method: "POST" });
+}
+
+export function markCallConnected(callId: string) {
+  return apiFetch<{ call: CallInfo }>(`/calls/${callId}/connected`, { method: "POST" });
+}
+
+/** The chat's ringing or live call, if any. */
+export function activeCall(conversationId: string) {
+  return apiFetch<{ call: CallInfo | null }>(`/conversations/${conversationId}/calls/active`);
 }
 
 export function sendCallSignal(callId: string, data: CallSignal) {

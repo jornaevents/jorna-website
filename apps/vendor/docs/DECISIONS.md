@@ -1513,3 +1513,26 @@ and then keeps, edits or removes it like any other section; it's offered once. I
 on the contract that the vendor's cleared templates don't have, so it sits behind
 `SPECIAL_REQUESTS_ENABLED` (`NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED=true`), off by default, until
 legal has OK'd it.
+
+## Decision: call findings join Mentioned in chat in the contract editor (2026-12-03)
+
+Voice calls step 6 (backend DECISIONS #64). The editor's "From your calls" group
+(`components/contract-editor/FromTheCall.tsx`) lists what the chat's calls said, each finding with
+its status (Agreed, Client asked, You offered, Turned down, Not settled) and the few transcript
+lines it cites, the vendor's only view of a transcript, plus the questions left open. Findings of a
+kind Mentioned in chat already handles go through its rules (`lib/mentionUse`), so the two panels
+apply a date or a price the same way; `lib/callFindings` adds the rest: last day, location, a
+package swap that keeps the line's place, deposit (a deposit-and-balance schedule for the total),
+cancellation days and overtime rate. Use all takes only agreed findings, each applied on top of the
+last; turned-down values are shown, never applied (special requests: see 2026-12-04). Uses are counted by field
+(`call_finding_used`), never with their values. Behind `NEXT_PUBLIC_CALLS_ENABLED`.
+
+## Decision: Special requests is on, and a call's requests go on it (2026-12-04)
+
+Legal sign-off on the Special requests section is assumed (the owner, 2026-12-04), so
+`NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED` is on for preview, staging and production builds. Use on a
+request in "From your calls" now adds it to that section in the model's short wording, not the
+transcript: a new section the first time, a new line after that, nothing when the text is already
+there (`addSpecialRequest` in `lib/specialRequests`). The inquiry note's "Add as a Special requests
+section" goes through the same function, so a section started from a call doesn't block the note.
+Use all takes agreed requests too. The vendor edits or removes the section like any other.

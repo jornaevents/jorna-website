@@ -574,3 +574,12 @@ chat is one vendor and one client after the client's inquiry. Audio is peer-to-p
 Each person is asked about recording before audio connects; declining still lets them talk.
 Behind `NEXT_PUBLIC_CALLS_ENABLED` (and the backend's `CALLS_ENABLED`) until the legal review.
 
+## Decision: each side records its own microphone (2026-12-03)
+
+Voice calls step 4 (backend DECISIONS #63). On a call both people agreed to record,
+`@jorna/shared/lib/callRecorder` records only this browser's microphone once the call connects,
+in 30-second pieces (Opus in WebM, MP4 on Safari, 24 kbps) uploaded one at a time in order, each
+retried up to three times. Hanging up, or the call ending, stops it and sends the last piece
+marked final; a browser that can't record still sends an empty final so the transcript doesn't
+wait on it. Neither app shows a transcript.
+

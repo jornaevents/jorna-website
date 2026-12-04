@@ -26,9 +26,9 @@ export const DARK_MODE_ENABLED = process.env.NEXT_PUBLIC_DARK_MODE_ENABLED === "
 
 /**
  * The client's inquiry note as an optional "Special requests" section of the
- * contract (Contract Builder from Chat, A7). Off until legal has OK'd it:
- * it's wording on the contract that the vendor's cleared templates don't
- * have. Turn on with NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED=true.
+ * contract (Contract Builder from Chat, A7). On in every deployed build since
+ * 2026-12-04 (vendor DECISIONS); requests from a call go on the same section
+ * whatever this says. Turn on with NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED=true.
  */
 export const SPECIAL_REQUESTS_ENABLED = process.env.NEXT_PUBLIC_SPECIAL_REQUESTS_ENABLED === "true";
 

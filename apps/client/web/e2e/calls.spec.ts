@@ -86,23 +86,24 @@ test.describe("calls", () => {
     await expect(page.getByRole("button", { name: "Call", exact: true })).toHaveCount(0);
   });
 
-  test("calling asks about recording first, then rings until the vendor answers or declines", async ({ page, api }) => {
+  test("calling rings straight away, with the recording notice, until the vendor answers or declines", async ({ page, api }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await loginAs(page, api);
     api.get("/calls/incoming", { calls: [] });
     mockChat(api, THREAD);
+    api.get("/conversations/c1/calls/active", { call: null });
     api.post("/conversations/c1/calls", { call: call("k1"), ice_servers: [], message: null });
     let status = "ringing";
     api.get("/calls/k1", () => call("k1", { status }));
 
     await page.goto("messages/?c=c1");
     await page.getByRole("button", { name: "Call", exact: true }).click();
-    const ask = page.getByRole("dialog", { name: "Record this call?" });
-    await expect(ask).toContainText("Neither of you will see the transcript");
-    await ask.getByRole("button", { name: "Agree and call" }).click();
-
+    // No question first: the Terms say calls are recorded, and the call says so.
     const bar = page.getByRole("region", { name: "Call" });
     await expect(bar.getByRole("status")).toHaveText("Calling…", { timeout: 10_000 });
+    await expect(bar).toContainText("This call is recorded and transcribed");
+    await expect(bar).toContainText("Recording");
+    await expect.poll(() => api.requestsTo("POST", "/conversations/c1/calls").length).toBe(1);
     expect(api.requestsTo("POST", "/conversations/c1/calls")[0].body).toEqual({ consent: true });
     // One call at a time.
     await expect(page.getByRole("button", { name: "On a call" })).toBeDisabled();
@@ -113,28 +114,60 @@ test.describe("calls", () => {
     await expect(page.getByRole("button", { name: "Call", exact: true })).toBeEnabled();
   });
 
-  test("calling without recording says so to the backend", async ({ page, api }) => {
+  test("either side can stop recording, and the call goes on", async ({ page, api }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await loginAs(page, api);
     api.get("/calls/incoming", { calls: [] });
     mockChat(api, THREAD);
+    api.get("/conversations/c1/calls/active", { call: null });
     api.post("/conversations/c1/calls", { call: call("k3"), ice_servers: [], message: null });
     api.get("/calls/k3", call("k3"));
+    api.post("/calls/k3/stop-recording", { call: call("k3", { recording: false }) });
     api.post("/calls/k3/end", { call: call("k3", { status: "missed" }) });
 
     await page.goto("messages/?c=c1");
     await page.getByRole("button", { name: "Call", exact: true }).click();
-    await page.getByRole("button", { name: "Call without recording" }).click();
-    await expect(page.getByRole("region", { name: "Call" }).getByRole("status")).toHaveText("Calling…", { timeout: 10_000 });
-    expect(api.requestsTo("POST", "/conversations/c1/calls")[0].body).toEqual({ consent: false });
+    const bar = page.getByRole("region", { name: "Call" });
+    await expect(bar.getByRole("status")).toHaveText("Calling…", { timeout: 10_000 });
+    await bar.getByRole("button", { name: "Stop recording" }).click();
+    expect(api.requestsTo("POST", "/calls/k3/stop-recording")).toHaveLength(1);
+    await expect(bar).toContainText("Not recorded");
+    await expect(bar).not.toContainText("This call is recorded");
+    await expect(bar.getByRole("status")).toHaveText("Calling…");
 
     // Hanging up while it rings.
-    await page.getByRole("button", { name: "Hang up" }).click();
-    await expect(page.getByRole("region", { name: "Call" })).toBeHidden();
+    await bar.getByRole("button", { name: "Hang up" }).click();
+    await expect(bar).toBeHidden();
     expect(api.requestsTo("POST", "/calls/k3/end")).toHaveLength(1);
   });
 
-  test("a call rings on any page, and answering asks about recording too", async ({ page, api }) => {
+  test("a call this window isn't in can be ended before calling again", async ({ page, api }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await loginAs(page, api);
+    api.get("/calls/incoming", { calls: [] });
+    mockChat(api, THREAD);
+    // Answered elsewhere and never connected: the chat still shows it in progress.
+    let stuck: ReturnType<typeof call> | null = call("k9", { status: "live", answered_at: now });
+    api.get("/conversations/c1/calls/active", () => ({ call: stuck }));
+    api.post("/calls/k9/end", () => {
+      stuck = null;
+      return { call: call("k9", { status: "ended" }) };
+    });
+    api.post("/conversations/c1/calls", { call: call("k10"), ice_servers: [], message: null });
+    api.get("/calls/k10", call("k10"));
+
+    await page.goto("messages/?c=c1");
+    await page.getByRole("button", { name: "Call", exact: true }).click();
+    const occupied = page.getByRole("dialog", { name: "There's already a call in this chat" });
+    await expect(occupied).toBeVisible({ timeout: 10_000 });
+    await occupied.getByRole("button", { name: "End that call" }).click();
+    expect(api.requestsTo("POST", "/calls/k9/end")).toHaveLength(1);
+    // Then on to calling as usual.
+    await expect(page.getByRole("region", { name: "Call" }).getByRole("status")).toHaveText("Calling…", { timeout: 10_000 });
+    await expect.poll(() => api.requestsTo("POST", "/conversations/c1/calls").length).toBe(1);
+  });
+
+  test("a call rings on any page with the recording notice, and Answer picks up", async ({ page, api }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await loginAs(page, api);
     mockChat(api, THREAD);
@@ -152,12 +185,12 @@ test.describe("calls", () => {
     await page.goto("bundles/");
     const banner = page.getByRole("alertdialog", { name: "Incoming call" });
     await expect(banner).toContainText("Lens and Light Studio is calling", { timeout: 10_000 });
+    await expect(banner).toContainText("Calls are recorded and transcribed");
     await banner.getByRole("button", { name: "Answer" }).click();
-    await page.getByRole("dialog", { name: "Record this call?" }).getByRole("button", { name: "Answer without recording" }).click();
 
     const bar = page.getByRole("region", { name: "Call" });
     await expect(bar.getByRole("status")).toHaveText("Connecting…", { timeout: 10_000 });
-    expect(api.requestsTo("POST", "/calls/k2/answer")[0].body).toEqual({ consent: false });
+    expect(api.requestsTo("POST", "/calls/k2/answer")[0].body).toEqual({ consent: true });
     await bar.getByRole("button", { name: "Mute" }).click();
     await expect(bar.getByRole("button", { name: "Unmute" })).toHaveAttribute("aria-pressed", "true");
     await bar.getByRole("button", { name: "Hang up" }).click();
