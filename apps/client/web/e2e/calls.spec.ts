@@ -134,6 +134,29 @@ test.describe("calls", () => {
     expect(api.requestsTo("POST", "/calls/k3/end")).toHaveLength(1);
   });
 
+  test("a call this window isn't in can be ended before calling again", async ({ page, api }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await loginAs(page, api);
+    api.get("/calls/incoming", { calls: [] });
+    mockChat(api, THREAD);
+    // Answered elsewhere and never connected: the chat still shows it in progress.
+    let stuck: ReturnType<typeof call> | null = call("k9", { status: "live", answered_at: now });
+    api.get("/conversations/c1/calls/active", () => ({ call: stuck }));
+    api.post("/calls/k9/end", () => {
+      stuck = null;
+      return { call: call("k9", { status: "ended" }) };
+    });
+
+    await page.goto("messages/?c=c1");
+    await page.getByRole("button", { name: "Call", exact: true }).click();
+    const occupied = page.getByRole("dialog", { name: "There's already a call in this chat" });
+    await expect(occupied).toBeVisible({ timeout: 10_000 });
+    await occupied.getByRole("button", { name: "End that call" }).click();
+    expect(api.requestsTo("POST", "/calls/k9/end")).toHaveLength(1);
+    // Then on to calling as usual.
+    await expect(page.getByRole("dialog", { name: "Record this call?" })).toBeVisible();
+  });
+
   test("a call rings on any page, and answering asks about recording too", async ({ page, api }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await loginAs(page, api);

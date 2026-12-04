@@ -14,12 +14,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ApiError } from "../../lib/api";
 import { CALLS_ENABLED } from "../../lib/flags";
 import {
+  activeCall,
   answerCall,
   declineCall,
   endCall,
   formatCallTime,
   getCall,
   incomingCalls,
+  markCallConnected,
   openCallSocket,
   sendCallSignal,
   startCall,
@@ -32,6 +34,9 @@ import { CallRecorder } from "../../lib/callRecorder";
 
 export type CallPhase =
   | "idle"
+  // The chat already has a call this window isn't in (another tab, another
+  // device, or one that never connected): offer to end it first.
+  | "occupied"
   | "consent-out"
   | "ringing-out"
   | "incoming"
@@ -72,6 +77,9 @@ export const CONSENT_TEXT =
 const POLL_INCOMING_MS = 4000;
 const POLL_CALL_MS = 3000;
 const SOCKET_WAIT_MS = 4000;
+// "Connecting…" this long means the browsers can't reach each other: hang up
+// rather than leave both people waiting (backend DECISIONS #66).
+const CONNECT_TIMEOUT_MS = 30_000;
 
 function errorText(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return err.message;
@@ -93,6 +101,8 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   const [now, setNow] = useState(() => Date.now());
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The chat's call this window isn't part of, while "occupied" asks about it.
+  const [occupied, setOccupied] = useState<CallInfo | null>(null);
 
   const phaseRef = useRef<CallPhase>("idle");
   const callRef = useRef<CallInfo | null>(null);
@@ -150,6 +160,7 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
         setPhase("live");
         setLiveSince(Date.now());
         const c = callRef.current;
+        if (c) void markCallConnected(c.call_id).catch(() => {});
         if (c?.recording && session.current && !recorder.current) {
           const rec = new CallRecorder(c.call_id);
           recorder.current = rec;
@@ -241,10 +252,41 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
       setPeer(t.name);
       peerRef.current = t.name;
       setNotice(null);
+      setBusy(true);
       setPhase("consent-out");
+      // A call this window isn't in (the chat shows "in progress") would
+      // refuse the new one: ask about it first.
+      activeCall(t.conversationId)
+        .then(({ call: other }) => {
+          if (phaseRef.current !== "consent-out") return;
+          if (other) {
+            setOccupied(other);
+            setPhase("occupied");
+          }
+        })
+        .catch(() => {})
+        .finally(() => setBusy(false));
     },
     [enabled, setPhase],
   );
+
+  function endOtherAndCall() {
+    const other = occupied;
+    if (!other) return;
+    setBusy(true);
+    endCall(other.call_id)
+      .catch(() => {})
+      .finally(() => {
+        setOccupied(null);
+        setBusy(false);
+        if (phaseRef.current === "occupied") setPhase("consent-out");
+      });
+  }
+
+  function cancelOccupied() {
+    setOccupied(null);
+    finish(null);
+  }
 
   function placeCall(consent: boolean) {
     if (!target) return;
@@ -348,6 +390,19 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
     return () => clearInterval(timer);
   }, [phase, applyCall]);
 
+  // Still "Connecting…" after CONNECT_TIMEOUT_MS: the browsers can't reach
+  // each other. Hang up so neither side, nor the chat, is left waiting.
+  useEffect(() => {
+    if (phase !== "connecting") return;
+    const timer = setTimeout(() => {
+      if (phaseRef.current !== "connecting") return;
+      const c = callRef.current;
+      if (c) void endCall(c.call_id).catch(() => {});
+      finish("Couldn't connect the call.");
+    }, CONNECT_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [phase, finish]);
+
   // The clock on a live call.
   useEffect(() => {
     if (phase !== "live") return;
@@ -377,6 +432,41 @@ export function CallProvider({ userId, children }: { userId: string | null; chil
   return (
     <CallContext.Provider value={{ enabled, phase, conversationId, start }}>
       {children}
+
+      {phase === "occupied" ? (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="There's already a call in this chat"
+            className="w-full max-w-md rounded-2xl border border-card-edge bg-card p-5 shadow-xl"
+          >
+            <h2 className="font-serif text-lg font-bold text-ink">There&apos;s already a call in this chat</h2>
+            <p className="mt-2 text-sm text-ink-soft">
+              It may be open in another tab or on another device, or it never connected. End it to start a new call
+              with {peer}.
+            </p>
+            <div className="mt-5 grid gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={endOtherAndCall}
+                className="rounded-full bg-maroon px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              >
+                End that call
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={cancelOccupied}
+                className="px-4 py-2 text-sm font-semibold text-ink-soft hover:text-ink disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {phase === "consent-out" || phase === "consent-in" ? (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4">
