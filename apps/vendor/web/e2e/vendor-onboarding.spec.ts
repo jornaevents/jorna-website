@@ -114,6 +114,13 @@ test.describe("vendor onboarding", () => {
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Add the city you're based in.")).toBeVisible();
     await basedIn.fill("Edison, NJ");
+    // The street address is required too, and private (backend 0100).
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Add the street address you travel from. Clients never see it.")).toBeVisible();
+    await page.getByLabel("Street address").fill("12 Maple Ave");
+    await page.getByLabel("City", { exact: true }).fill("Edison");
+    await page.getByLabel("State").selectOption("NJ");
+    await page.getByLabel("ZIP code").fill("08817");
     await page.getByLabel("How far you travel").fill("80");
     await page.getByLabel("Instagram").fill("@studio_raj");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -124,6 +131,7 @@ test.describe("vendor onboarding", () => {
     expect(api.requestsTo("PATCH", "/vendors/me")[0].body).toMatchObject({
       travel_radius_miles: 80,
       instagram_username: "studio_raj",
+      address: { line1: "12 Maple Ave", city: "Edison", state: "NJ", zip: "08817" },
     });
 
     await page.getByRole("button", { name: "Continue" }).click();

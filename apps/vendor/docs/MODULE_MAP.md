@@ -259,7 +259,8 @@ always "none, verify manually" until a test runner is added.
 - **Code:** `web/src/app/book/`, `event/`, `events/`, `guests/`, `rsvp/`,
   `check-in/`, `payment-complete/`, `card-saved/`, `calendar-connected/`,
   `web/src/components/RunSheet.tsx`, `VenueCheckIn.tsx`,
-  `AddressFields.tsx`, `CityCombobox.tsx`.
+  `AddressFields.tsx`, `CityCombobox.tsx`, `WordPicker.tsx` (vibe words and traditions from
+  GET /taxonomy).
 - **Depends on:** `lib/checkin.ts`, `lib/geocode.ts`, `lib/cities.ts`,
   `lib/zips.ts`, `lib/address.ts`.
 

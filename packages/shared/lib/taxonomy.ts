@@ -41,10 +41,21 @@ export interface TaxonomyGroup {
   services: TaxonomyService[];
 }
 
+export interface TaxonomyWord {
+  key: string;
+  label: string;
+}
+
 export interface Taxonomy {
   version: string;
   groups: TaxonomyGroup[];
   attributes: Record<string, TaxonomyAttribute>;
+  /** Up to three describe a vendor or package, and the vibe board's photos
+   *  (backend 0101). Absent from an older backend or a stored copy from one. */
+  vibe_words?: TaxonomyWord[];
+  /** Groups whose look a client is choosing — where vibe words are asked. */
+  vibe_groups?: string[];
+  traditions?: TaxonomyWord[];
 }
 
 const STORAGE_KEY = "jorna_taxonomy";
@@ -188,4 +199,21 @@ export function searchServices(tax: Taxonomy, query: string, limit = 8): Service
     )
     .slice(0, limit)
     .map(({ service, group }) => ({ service, group }));
+}
+
+/** Whether any of these services is in a group where the look is chosen
+ *  (photo, decor, venues, beauty, attire) — where vendors pick vibe words. */
+export function hasVisualService(tax: Taxonomy, serviceKeys: string[]): boolean {
+  const groups = new Set(tax.vibe_groups ?? []);
+  return serviceKeys.some((key) => {
+    const group = groupOf(tax, key);
+    return group ? groups.has(group.key) : false;
+  });
+}
+
+/** *list* with *key* toggled. Adding past *max* leaves it as it was: the
+ *  picker says why, rather than silently dropping an older pick. */
+export function toggleWord(list: string[], key: string, max = Infinity): string[] {
+  if (list.includes(key)) return list.filter((k) => k !== key);
+  return list.length >= max ? list : [...list, key];
 }
