@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   // Emit /client/plan/index.html etc. so Cloudflare serves clean URLs.
   trailingSlash: true,
+  // A second e2e dev server (playwright.config.ts) needs its own build folder.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
 };
 
 export default nextConfig;
