@@ -491,7 +491,7 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
           return;
         }
         if (choosing) return;
-        const start = asked ? fromRequest(asked) : emptyDraft();
+        const start = asked ? fromRequest(asked, usable.find((s) => s.service_id === asked.service_id)) : emptyDraft();
         start.clauses = defaultClauses(mine).map((c) => ({ ...c, key: newKey() }));
         if (mine.default_cancellation_window_hours != null) {
           start.cancellationDays = String(Math.round(mine.default_cancellation_window_hours / 24));
