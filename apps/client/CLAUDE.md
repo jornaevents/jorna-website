@@ -151,20 +151,22 @@ the load as a `.then` chain — the rule doesn't follow `await`).
 
 ## Issue & work tracking
 
-Work is tracked in one place: the org's GitHub Project,
+Work is tracked on the org's
 ["Jorna Dev Board"](https://github.com/orgs/jornaevents/projects/1)
-(Status: Backlog → Todo → In Progress → In Review → Done). Open issues with `.github/ISSUE_TEMPLATE/bug_report.md` or
-`feature_request.md` — both have a "cross-repo impact" section, since a
-web-app change sometimes needs a matching backend issue/PR in
-`jorna-backend`. (The iOS app, `jorna-ios`, is paused — don't plan for it
-unless asked.)
+(Backlog → Ready → In Progress → In Review → Done). The full workflow,
+including the claim commands, is in [`../../docs/WORK-TRACKING.md`](../../docs/WORK-TRACKING.md). The short version:
 
-This repo has the board's native "Auto-add to project" workflow enabled
-(GitHub Free caps that at one source repo per project, and this is the one),
-so a new issue or PR here lands on the board automatically. Still move its
-Status yourself as work progresses (In Progress → In Review once a PR is
-open → Done once merged) — a PR closes its issue only if its description
-says `Closes #N`.
+- Only take **Ready** issues. To claim one, assign yourself and move it to
+  **In Progress**. Each person has one In Progress issue at a time.
+- The issue's **acceptance criteria** are what the PR is reviewed against.
+  The linked Claude artifact is the background spec. If they disagree, ask
+  in the issue.
+- PR body says `Closes #N`. For several issues, write `Closes #1, closes #2`.
+- New bugs or ideas go in as Backlog issues. The product owner decides
+  what's Ready.
+
+This repo has the board's native auto-add, so new issues land on it
+automatically. Use the **Task** template for spec'd work.
 
 ## Maintaining this context layer
 
