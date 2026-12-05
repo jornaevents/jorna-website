@@ -1,17 +1,16 @@
 "use client";
 
-// A real address, in a backend that only stores a string.
+// A real address, collected as fields.
 //
-// `location` is a single free-text field on both events and bookings — there is
-// no line1/city/state/zip anywhere in the API. So the pieces are collected
-// separately, composed into one canonical string on the way out, and parsed
-// back out of it on the way in. The round trip is lossless for anything this
-// app wrote; for a value typed before this existed (or by iOS, which still
-// writes free text) the parser recovers what it can and leaves the rest in
-// line 1, which is the honest place for text it can't identify.
+// Events and bookings still store one free-text `location`, so for them the
+// pieces are composed into one canonical string on the way out and parsed back
+// on the way in. The round trip is lossless for anything this app wrote; for a
+// value typed before this existed (or by iOS, which still writes free text) the
+// parser recovers what it can and leaves the rest in line 1, which is the
+// honest place for text it can't identify.
 //
-// Only the event's address is collected this way. A booking inherits its
-// location from the event or, for a venue, from the venue's own listing.
+// Functions, vendors and venue packages also store the four fields themselves
+// (backend 0100) — toStreetAddress / fromStreetAddress below convert.
 
 /** The 50 states plus DC, for a picker that can't be typo'd. */
 export const US_STATES: { code: string; name: string }[] = [
@@ -190,4 +189,26 @@ export function locationProblem(raw?: string | null): string | null {
   return isCompleteLocation(text)
     ? null
     : "The venue needs a full address — street, city, state and ZIP.";
+}
+
+/** An address as the backend stores it on functions, vendors and venues
+ *  (backend 0100): four fields, no separate line 2. */
+export interface StreetAddress {
+  line1: string;
+  city: string;
+  state: string;
+  zip: string;
+}
+
+/** What to send for *a*: null until it's complete. Line 2 rides on line 1,
+ *  so the backend's one-line form is exactly formatAddress's. */
+export function toStreetAddress(a: Address): StreetAddress | null {
+  if (!isCompleteAddress(a)) return null;
+  const line1 = [a.line1.trim(), a.line2.trim()].filter(Boolean).join(", ");
+  return { line1, city: a.city.trim(), state: a.state, zip: a.zip.trim() };
+}
+
+/** Back into fields, splitting a unit off line 1 the way parseAddress does. */
+export function fromStreetAddress(s: StreetAddress | null | undefined): Address {
+  return s ? parseAddress(`${s.line1}, ${s.city}, ${s.state} ${s.zip}`) : EMPTY_ADDRESS;
 }

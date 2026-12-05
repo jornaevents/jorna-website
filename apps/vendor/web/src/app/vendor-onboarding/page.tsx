@@ -16,6 +16,8 @@ import { useAuth } from "@/lib/auth";
 import { ApiError } from "@jorna/shared/lib/api";
 import { ESCROW_ENABLED } from "@jorna/shared/lib/flags";
 import { CityCombobox, type Coords } from "@jorna/shared/components/CityCombobox";
+import { AddressFields } from "@jorna/shared/components/AddressFields";
+import { addressGaps, EMPTY_ADDRESS, fromStreetAddress, toStreetAddress, type Address } from "@jorna/shared/lib/address";
 import {
   createVendor,
   getMyVendor,
@@ -97,6 +99,10 @@ export default function VendorOnboardingPage() {
   // Step 2
   const [basedIn, setBasedIn] = useState("");
   const [basedCoords, setBasedCoords] = useState<Coords | null>(null);
+  // Where they travel from, to the door: private, and what suggestions
+  // measure distance from (backend 0100). The city above stays the public line.
+  const [homeAddress, setHomeAddress] = useState<Address>(EMPTY_ADDRESS);
+  const [showAddressGaps, setShowAddressGaps] = useState(false);
   const [radius, setRadius] = useState(50);
   const [longDistance, setLongDistance] = useState(true);
   const [instagram, setInstagram] = useState("");
@@ -150,6 +156,7 @@ export default function VendorOnboardingPage() {
         if (mine.travel_radius_miles) setRadius(mine.travel_radius_miles);
         setLongDistance(Boolean(mine.open_to_long_distance));
         setInstagram(mine.instagram_username ?? "");
+        setHomeAddress(fromStreetAddress(mine.address));
         setVenmoHandle(mine.venmo_handle ?? "");
         setZelleContact(mine.zelle_contact ?? "");
 
@@ -225,6 +232,11 @@ export default function VendorOnboardingPage() {
         setError("Add the city you're based in.");
         return false;
       }
+      if (addressGaps(homeAddress).length) {
+        setShowAddressGaps(true);
+        setError("Add the street address you travel from. Clients never see it.");
+        return false;
+      }
       await saveHomeBase({ location: basedIn.trim(), latitude: basedCoords?.lat ?? null, longitude: basedCoords?.lng ?? null });
       if (user) setUser({ ...user, location: basedIn.trim() });
       setVendor(
@@ -232,6 +244,7 @@ export default function VendorOnboardingPage() {
           travel_radius_miles: radius,
           open_to_long_distance: longDistance,
           instagram_username: instagram.trim().replace(/^@/, "") || null,
+          address: toStreetAddress(homeAddress),
         }),
       );
       return true;
@@ -532,6 +545,13 @@ export default function VendorOnboardingPage() {
                   required
                 />
               </EntryField>
+              <div className="grid gap-1.5">
+                <p className="text-[13px] font-bold text-[#625b55]">Where you travel from</p>
+                <AddressFields value={homeAddress} showGaps={showAddressGaps} onChange={setHomeAddress} />
+                <p className="text-[12px] text-(--e-muted)">
+                  Private — clients only see your city. We use it to suggest you for events within your travel distance.
+                </p>
+              </div>
               <div className="grid gap-1.5">
                 <div className="flex items-baseline justify-between">
                   <label htmlFor="ob-radius" className="text-[13px] font-bold text-[#625b55]">

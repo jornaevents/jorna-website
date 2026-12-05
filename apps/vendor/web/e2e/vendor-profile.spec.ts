@@ -66,6 +66,42 @@ test.describe("vendor profile (/vendor-profile)", () => {
     await expect(page.getByRole("region", { name: "Listing checklist" })).toHaveCount(0);
   });
 
+  test("a vendor with no address is asked for it, and Edit profile saves it with vibe words and traditions", async ({
+    page,
+    api,
+  }) => {
+    const { vendor } = await openProfile(page, api, { vendor: { address: null, address_complete: false } });
+    api.patch("/vendors/me", ({ route }: HandlerArgs) => ({ ...vendor, ...route.request().postDataJSON() }));
+
+    const list = page.getByRole("region", { name: "Listing checklist" });
+    await list.getByRole("button", { name: "Add the address you travel from" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit profile" });
+
+    // Half an address is refused, not sent.
+    await dialog.getByLabel("Street address").fill("12 Maple Ave");
+    await dialog.getByRole("button", { name: "Save profile" }).click();
+    await expect(dialog.getByText("Finish your street address, or clear it.")).toBeVisible();
+    expect(api.requestsTo("PATCH", "/vendors/me")).toHaveLength(0);
+
+    await dialog.getByLabel("City", { exact: true }).fill("Edison");
+    await dialog.getByLabel("State", { exact: true }).selectOption("NJ");
+    await dialog.getByLabel("ZIP code").fill("08817");
+    // A photographer is asked for vibe words; three at most.
+    const vibe = dialog.getByRole("group", { name: "Your vibe" });
+    for (const word of ["Elegant", "Modern", "Playful", "Minimal"]) await vibe.getByRole("button", { name: word }).click();
+    await expect(vibe.getByText("That's 3. Tap one to swap it out.")).toBeVisible();
+    await dialog.getByRole("group", { name: "Traditions you know well" }).getByRole("button", { name: "Sikh" }).click();
+    await dialog.getByRole("button", { name: "Save profile" }).click();
+
+    await expect(dialog).toHaveCount(0);
+    const [call] = api.requestsTo("PATCH", "/vendors/me");
+    expect(call.body).toMatchObject({
+      address: { line1: "12 Maple Ave", city: "Edison", state: "NJ", zip: "08817" },
+      vibes: ["elegant", "modern", "playful"],
+      traditions: ["sikh"],
+    });
+  });
+
   test("Edit profile saves out of state and years in business, not a travel radius", async ({ page, api }) => {
     const { vendor } = await openProfile(page, api, { vendor: { bio: "Sangeet and reception DJ.", location: "Edison, NJ" } });
     api.patch("/vendors/me", ({ route }: HandlerArgs) => ({ ...vendor, ...route.request().postDataJSON() }));

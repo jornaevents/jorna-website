@@ -8,6 +8,10 @@
 // The photo and city live on the user (PUT /me/avatar, PATCH /me); the rest
 // on the vendor (PATCH /vendors/me). Travel radius isn't asked any more: the
 // out-of-state box replaced it, and a radius already saved is left alone.
+//
+// The street address is the vendor's alone (often a home): clients never see
+// it, and Suggest vendors only measures distance from its pin. Vibe words are
+// asked only of vendors who sell something whose look clients choose.
 
 import { vendorName } from "@jorna/shared/lib/vendorName";
 import { useEffect, useState } from "react";
@@ -19,7 +23,10 @@ import { CityCombobox } from "@jorna/shared/components/CityCombobox";
 import { Avatar } from "@jorna/shared/components/ui";
 import { updateMe, updateMyVendor, uploadAvatar } from "@/lib/jorna";
 import type { VendorDetail } from "@/lib/types";
-import { taxonomyLabel, useTaxonomy } from "@jorna/shared/lib/taxonomy";
+import { hasVisualService, taxonomyLabel, useTaxonomy } from "@jorna/shared/lib/taxonomy";
+import { AddressFields } from "@jorna/shared/components/AddressFields";
+import { WordPicker } from "@jorna/shared/components/WordPicker";
+import { addressGaps, fromStreetAddress, toStreetAddress, type Address } from "@jorna/shared/lib/address";
 import { VendorServicesFields } from "@/components/VendorProfileFields";
 import { Icon } from "@/components/vendor/Icon";
 import { primaryClass } from "@/components/vendor/ui";
@@ -33,6 +40,9 @@ interface Draft {
   years: string;
   bio: string;
   instagram: string;
+  address: Address;
+  vibes: string[];
+  traditions: string[];
 }
 
 function draftOf(v: VendorDetail): Draft {
@@ -44,6 +54,9 @@ function draftOf(v: VendorDetail): Draft {
     years: v.years_experience?.toString() ?? "",
     bio: v.bio ?? "",
     instagram: v.instagram_username ?? "",
+    address: fromStreetAddress(v.address),
+    vibes: v.vibes ?? [],
+    traditions: v.traditions ?? [],
   };
 }
 
@@ -80,6 +93,11 @@ export function ProfileEditModal({
   const photoSrc = photo?.url ?? vendor.pfp_url;
   const taxonomy = useTaxonomy();
   const specialty = draft.specialties.length ? taxonomyLabel(taxonomy, draft.specialties[0]) : null;
+  const askVibes = Boolean(taxonomy?.vibe_words && hasVisualService(taxonomy, draft.specialties));
+  // Blank is allowed (it's asked for elsewhere); half-filled isn't.
+  const addressStarted = Object.values(draft.address).some((v) => v.trim());
+  const addressIncomplete = addressStarted && addressGaps(draft.address).length > 0;
+  const [showAddressGaps, setShowAddressGaps] = useState(false);
 
   function pickPhoto(files: FileList | null) {
     const file = files?.[0];
@@ -98,6 +116,11 @@ export function ProfileEditModal({
     if (yearsError) return;
     if (draft.specialties.length === 0) {
       setError("Pick at least one service first.");
+      return;
+    }
+    if (addressIncomplete) {
+      setShowAddressGaps(true);
+      setError("Finish your street address, or clear it.");
       return;
     }
     setBusy(true);
@@ -121,6 +144,10 @@ export function ProfileEditModal({
         years_experience: years ? Number(years) : null,
         instagram_username: draft.instagram.trim().replace(/^@/, "") || null,
         business_name: draft.businessName.trim() || null,
+        traditions: draft.traditions,
+        ...(askVibes ? { vibes: draft.vibes } : {}),
+        // Cleared on purpose sends null; never given sends nothing.
+        ...(addressStarted || vendor.address ? { address: toStreetAddress(draft.address) } : {}),
       });
       onSaved(updated);
     } catch (err) {
@@ -223,6 +250,42 @@ export function ProfileEditModal({
                 value={draft.location}
                 onChange={(location) => patch({ location })}
               />
+
+              <div className="grid gap-1.5 sm:col-span-2" data-profile-field="address">
+                <p className={labelClass}>Where you travel from</p>
+                <AddressFields
+                  value={draft.address}
+                  showGaps={showAddressGaps}
+                  onChange={(address) => patch({ address })}
+                />
+                <p className="text-xs text-ink-faint">
+                  Private — clients never see it. Suggestions use it to find clients within your travel distance.
+                </p>
+              </div>
+
+              {askVibes ? (
+                <div className="sm:col-span-2">
+                  <WordPicker
+                    label="Your vibe"
+                    max={3}
+                    words={taxonomy?.vibe_words ?? []}
+                    value={draft.vibes}
+                    onChange={(vibes) => patch({ vibes })}
+                    hint="How your work feels. A package can pick its own instead."
+                  />
+                </div>
+              ) : null}
+
+              {taxonomy?.traditions ? (
+                <div className="sm:col-span-2">
+                  <WordPicker
+                    label="Traditions you know well"
+                    words={taxonomy.traditions}
+                    value={draft.traditions}
+                    onChange={(traditions) => patch({ traditions })}
+                  />
+                </div>
+              ) : null}
 
               <label className="block">
                 <span className={labelClass}>Instagram (optional)</span>
