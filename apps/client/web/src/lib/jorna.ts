@@ -37,7 +37,10 @@ import type {
   VendorSearchItem,
   VendorSearchParams,
   VendorAvailability,
+  VibeBoardImage,
+  SuggestionPlan,
 } from "./types";
+import type { StreetAddress } from "@jorna/shared/lib/address";
 
 /** Generate the three comparison bundles (Budget / Balanced / Top Rated). */
 export function generateBundles(req: BundleRequest): Promise<MultiBundleResponse> {
@@ -1179,6 +1182,8 @@ export function addFunction(
     time_start?: string | null;
     time_end?: string | null;
     location?: string | null;
+    guest_count?: number | null;
+    address?: StreetAddress | null;
   },
 ): Promise<EventFunction> {
   return apiFetch<EventFunction>(`/events/${eventId}/functions`, {
@@ -1195,6 +1200,9 @@ export function updateFunction(
     time_start: string | null;
     time_end: string | null;
     location: string | null;
+    guest_count: number | null;
+    /** Sets location to its one-line form, and the pin (backend 0100). */
+    address: StreetAddress | null;
   }>,
 ): Promise<EventFunction> {
   return apiFetch<EventFunction>(`/functions/${functionId}`, {
@@ -1374,4 +1382,27 @@ export function updateRegistryGift(giftId: string, body: { thanked?: boolean }):
 
 export function deleteRegistryGift(giftId: string): Promise<Registry> {
   return apiFetch<Registry>(`/registry/gifts/${giftId}`, { method: "DELETE" });
+}
+
+// ── Suggest vendors v2 (backend DECISIONS #73) ───────────────────────
+
+/** The photos a client hearts to show their vibe. Empty until it's loaded. */
+export function getVibeBoard(): Promise<{ images: VibeBoardImage[] }> {
+  return apiFetch(`/vibe-board`, { auth: false });
+}
+
+/** One plan for one function: a pick and alternatives per open slot. */
+export function suggestVendors(
+  eventId: string,
+  body: { function_id: string; budget: number; slots: string[]; slot_budgets?: Record<string, number> },
+): Promise<SuggestionPlan> {
+  return apiFetch<SuggestionPlan>(`/events/${eventId}/suggestions`, { method: "POST", body });
+}
+
+/** Put packages on the event as drafts for this function, or take drafts off. */
+export function acceptSuggestions(
+  eventId: string,
+  body: { function_id: string; run_id?: string; add?: string[]; remove?: string[] },
+): Promise<{ added: { service_id: string; booking_id: string }[]; removed: string[] }> {
+  return apiFetch(`/events/${eventId}/suggestions/accept`, { method: "POST", body });
 }

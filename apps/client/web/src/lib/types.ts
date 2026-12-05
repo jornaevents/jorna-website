@@ -10,6 +10,7 @@ export type { TokenPair } from "@jorna/shared/lib/api";
 export type { User } from "@jorna/shared/lib/auth";
 export type { ConversationLabel } from "@jorna/shared/lib/messageLabels";
 import type { ConversationLabel } from "@jorna/shared/lib/messageLabels";
+import type { StreetAddress } from "@jorna/shared/lib/address";
 export { priceUnitKind, priceUnitLabel, type PriceUnitKind };
 
 
@@ -1238,6 +1239,10 @@ export interface EventItem {
   /** The event's check-in anchor, derived from its live venue booking. */
   venue_latitude?: number | null;
   venue_longitude?: number | null;
+  /** Taxonomy tradition keys (backend 0101). */
+  traditions?: string[];
+  /** Vibe board photos hearted, up to 3; [] skipped, null not asked (0102). */
+  vibe_picks?: string[] | null;
 }
 
 export interface EventCreateInput {
@@ -1257,6 +1262,8 @@ export interface EventCreateInput {
   // clears when that venue goes — these are the client's and survive it.
   address_latitude?: number | null;
   address_longitude?: number | null;
+  traditions?: string[];
+  vibe_picks?: string[];
 }
 
 /** Booking lifecycle labels. Mirrors the backend BookingStatus values. */
@@ -1409,6 +1416,11 @@ export interface EventFunction {
   time_end?: string | null;
   location?: string | null;
   sort_order: number;
+  /** How many are coming to this function, and where it is (backend 0100). */
+  guest_count?: number | null;
+  address?: StreetAddress | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** What a guest said about one function. */
@@ -1499,4 +1511,52 @@ export function headcountGap(
     // Everyone has answered, so the number won't move on its own.
     settled: counts.no_reply === 0 && counts.invited > 0,
   };
+}
+
+// ── Suggest vendors v2 (backend DECISIONS #73) ───────────────────────
+
+export interface VibeBoardImage {
+  image_id: string;
+  image_url: string;
+  words: string[];
+  credit?: string | null;
+}
+
+/** One package the engine offers for a slot. */
+export interface SuggestedPackage {
+  service_id: string;
+  service_name: string;
+  vendor_id: string;
+  vendor_name: string | null;
+  price: number;
+  price_unit: string | null;
+  /** For this function; null when it's priced on request. */
+  price_cents: number | null;
+  image_url: string | null;
+  rating: number;
+  num_reviews: number;
+  score: number;
+  matched_vibes: string[];
+  distance_miles: number;
+  /** Past the vendor's usual radius, found by a wider search. */
+  stretched: boolean;
+  usual_radius_miles: number;
+  /** Already added to this event — offered first. */
+  on_event: boolean;
+}
+
+export interface SuggestedSlot {
+  slot: string;
+  share_cents: number;
+  pick: SuggestedPackage | null;
+  alternatives: SuggestedPackage[];
+}
+
+export interface SuggestionPlan {
+  run_id: string;
+  budget_cents: number;
+  total_cents: number;
+  over_cents: number;
+  unpriced_slots: string[];
+  slots: SuggestedSlot[];
 }

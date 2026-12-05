@@ -75,7 +75,11 @@ always "none, verify manually" until a test runner is added.
 - **Code:** `web/src/lib/planning.ts` (task rules — single source of truth,
   see `docs/ARCHITECTURE.md`), `web/src/app/bundle/`, `bundles/`, `plan/`,
   `web/src/components/BundleResults.tsx`, `PlanProgress.tsx`,
-  `DraftDetails.tsx`.
+  `DraftDetails.tsx`. Suggest vendors is `web/src/app/suggest/`: the
+  three-plan builder, or — with `NEXT_PUBLIC_SUGGESTIONS_ENABLED` —
+  `components/SuggestFlow.tsx` (one plan for one function; swap/total
+  rules in `lib/suggestions.ts`; e2e in `e2e/*.suggest.spec.ts`, run on a
+  second dev server with the flag on).
 - **Depends on:** `lib/jorna.ts`, `lib/types.ts`, `lib/address.ts`
   (`isCompleteLocation`).
 - **Consumers:** `lib/attention.ts` reads `planning.ts` for the nav badge.
