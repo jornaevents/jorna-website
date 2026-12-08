@@ -85,6 +85,10 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
   // The engine measures from the function's address, else the event's venue,
   // so an event with a venue booked can skip it.
   const needsAddress = event.venue_latitude == null;
+  // Saved picks can outlive their photo or tradition (taken off the board or
+  // the list); the backend refuses those, so only what's on screen is kept.
+  const picks = photos.filter((id) => loaded.board.some((img) => img.image_id === id));
+  const chosenTraditions = traditions.filter((key) => taxonomy?.traditions?.some((t) => t.key === key));
   const askTraditions = (taxonomy?.traditions?.length ?? 0) > 0;
   // Asked whenever there are photos: the engine already weighs the look less
   // for slots where it matters less (catering), and open slots are the old
@@ -132,8 +136,8 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
         setError("Add a budget for these vendors.");
         return;
       }
-      if (step === "traditions") await updateEvent(event.event_id, { traditions });
-      if (step === "photos") await updateEvent(event.event_id, { vibe_picks: photos });
+      if (step === "traditions") await updateEvent(event.event_id, { traditions: chosenTraditions });
+      if (step === "photos") await updateEvent(event.event_id, { vibe_picks: picks });
       if (at < steps.length - 1) setStep(steps[at + 1]);
       else await suggest();
     } catch (err) {
@@ -220,7 +224,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
         lines={[
           `Checking vendors who travel to ${fn?.name ?? event.name}`,
           `Balancing ${open.length} ${open.length === 1 ? "category" : "categories"} within ${dollarsFromCents(Number(budgetText) * 100)}`,
-          photos.length || traditions.length ? "Matching your style and traditions" : "Matching your style",
+          picks.length || chosenTraditions.length ? "Matching your style and traditions" : "Matching your style",
         ]}
       />
     );
@@ -413,7 +417,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
             label="Traditions"
             hint="Pick any, or none."
             words={taxonomy?.traditions ?? []}
-            value={traditions}
+            value={chosenTraditions}
             onChange={setTraditions}
           />
         </>
@@ -424,14 +428,14 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
           <p className="mt-2 text-ink-soft">Up to {MAX_PHOTOS}, or skip this.</p>
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {loaded.board.map((img) => {
-              const on = photos.includes(img.image_id);
+              const on = picks.includes(img.image_id);
               return (
                 <button
                   key={img.image_id}
                   type="button"
                   aria-pressed={on}
                   aria-label={`Photo: ${img.words.join(", ")}`}
-                  onClick={() => setPhotos(toggleWord(photos, img.image_id, MAX_PHOTOS))}
+                  onClick={() => setPhotos(toggleWord(picks, img.image_id, MAX_PHOTOS))}
                   className={`relative overflow-hidden rounded-xl border-2 ${on ? "border-gold" : "border-transparent"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
@@ -445,7 +449,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
               );
             })}
           </div>
-          {photos.length >= MAX_PHOTOS ? <p className="mt-2 text-xs text-ink-faint">That&apos;s {MAX_PHOTOS}. Tap one to swap it out.</p> : null}
+          {picks.length >= MAX_PHOTOS ? <p className="mt-2 text-xs text-ink-faint">That&apos;s {MAX_PHOTOS}. Tap one to swap it out.</p> : null}
         </>
       )}
 

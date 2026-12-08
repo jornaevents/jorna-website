@@ -156,3 +156,19 @@ test("a package already on the event isn't offered to add again", async ({ page,
   });
   expect(api.requestsTo("PATCH", "/events/event-1").at(-1)?.body).toEqual({ vibe_picks: [] });
 });
+
+test("a saved photo or tradition that's since been taken off isn't sent back", async ({ page, api }) => {
+  await loginAs(page, api);
+  mock(api, {
+    event: { ...EVENT, venue_latitude: 40.7, venue_longitude: -74.0, traditions: ["punjabi", "retired"], vibe_picks: ["img-gone", "img-1"] } as typeof EVENT,
+  });
+  await page.goto("suggest/?event=event-1");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("group", { name: "Traditions" }).getByRole("button", { name: "Punjabi" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Photo: playful" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Suggest vendors" }).click();
+  await expect(page.getByRole("heading", { name: "Your vendors for Reception" })).toBeVisible();
+  expect(api.requestsTo("PATCH", "/events/event-1").map((r) => r.body)).toEqual([{ traditions: ["punjabi"] }, { vibe_picks: ["img-1"] }]);
+});
