@@ -32,8 +32,8 @@ export function SmartLink({
   className,
   children,
   ...rest
-}: { href: string; className?: string; children: ReactNode } & React.AriaAttributes) {
-  if (href.startsWith("http") || href.startsWith("/help")) {
+}: { href: string; className?: string; children: ReactNode; onClick?: React.MouseEventHandler<HTMLAnchorElement> } & React.AriaAttributes) {
+  if (href.startsWith("http") || href.startsWith("/help") || href.startsWith("mailto:")) {
     return (
       <a href={href} className={className} {...rest}>
         {children}
@@ -199,10 +199,12 @@ export function Questions({
   lines,
   body,
   items,
+  action = { label: "More in our help pages →", href: "/help/" },
 }: {
   lines: string[];
   body: string;
   items: { q: string; a: string }[];
+  action?: NavLink;
 }) {
   return (
     <section className="bg-(--l-paper)">
@@ -211,8 +213,8 @@ export function Questions({
           <Eyebrow>A little clarity</Eyebrow>
           <Display lines={lines} />
           <Lede>{body}</Lede>
-          <SmartLink href="/help/" className="text-[14px] text-(--l-maroon) underline underline-offset-4">
-            More in our help pages →
+          <SmartLink href={action.href} className="text-[14px] text-(--l-maroon) underline underline-offset-4">
+            {action.label}
           </SmartLink>
         </div>
         <dl className="flex-1">
@@ -239,6 +241,7 @@ export function Photo({ name, alt = "", className = "" }: { name: string; alt?: 
 export interface NavLink {
   label: string;
   href: string;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }
 
 /** Each landing page's header: wordmark and audience, three links, sign in, one action. */
@@ -248,6 +251,7 @@ export function LandingNav({
   signIn,
   getStarted,
   action,
+  showMark = true,
 }: {
   audience: string;
   links: NavLink[];
@@ -256,13 +260,14 @@ export function LandingNav({
    *  picker in between (the Welcome screen's "Get started" has one). */
   getStarted: string;
   action: NavLink;
+  showMark?: boolean;
 }) {
   return (
     <header className="border-b border-(--l-line)">
       <div className={`${wrap} flex min-h-[76px] items-center justify-between gap-6 py-3 lg:h-[100px]`}>
         <div className="flex items-center gap-5">
           <Link href="/" className="l-serif inline-flex items-center gap-2.5 text-[34px] font-semibold text-(--l-maroon) lg:text-[42px]">
-            <JornaMark className="h-8 lg:h-10" />
+            {showMark && <JornaMark className="h-8 lg:h-10" />}
             Jorna
           </Link>
           <span className="hidden text-[10px] uppercase text-(--l-gold) sm:inline">{audience}</span>
@@ -294,10 +299,12 @@ export function LandingNav({
 export function LandingFooter({
   tagline,
   groups,
+  showMark = true,
 }: {
   /** The line after "Rooted in tradition. Connected by joy." */
   tagline: string;
   groups: { title: string; links: NavLink[] }[];
+  showMark?: boolean;
 }) {
   return (
     <footer className="mt-auto bg-(--l-maroon)">
@@ -306,9 +313,11 @@ export function LandingFooter({
           <div className="flex flex-col gap-4 lg:w-[440px]">
             <p className="l-serif flex items-center gap-3 text-[48px] text-(--l-ground)">
               {/* On a cream tile: the mark's purple and red strokes are drawn for a light ground. */}
-              <span className="grid size-14 place-items-center rounded-2xl bg-(--l-ground)">
-                <JornaMark className="h-9" />
-              </span>
+              {showMark && (
+                <span className="grid size-14 place-items-center rounded-2xl bg-(--l-ground)">
+                  <JornaMark className="h-9" />
+                </span>
+              )}
               Jorna
             </p>
             <p className="max-w-[330px] text-[13px] leading-[1.8] text-(--l-blush)">
@@ -325,6 +334,7 @@ export function LandingFooter({
                   <SmartLink
                     key={link.label}
                     href={link.href}
+                    onClick={link.onClick}
                     className="text-[12px] text-(--l-blush) transition hover:text-(--l-ground)"
                   >
                     {link.label}

@@ -1,0 +1,83 @@
+.viewport {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  overflow: clip;
+}
+
+.track {
+  --slide-gap: 24px;
+  --slide-width: min(1120px, calc(100cqi - 40px));
+
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--slide-width);
+  gap: var(--slide-gap);
+  width: max-content;
+  margin-inline-start: calc((100% - var(--slide-width)) / 2);
+  transform: translateX(calc(-1 * var(--active-slide) * (var(--slide-width) + var(--slide-gap))));
+  transition: transform 400ms ease-in-out;
+}
+
+.slide {
+  display: grid;
+  align-items: center;
+  gap: 24px;
+  height: 100%;
+  padding: 20px;
+}
+
+.preview {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .track {
+    --slide-width: min(1120px, calc(100cqi - 112px));
+  }
+
+  .slide {
+    grid-template-columns: minmax(0, 360fr) minmax(0, 664fr);
+    gap: 32px;
+    min-height: 520px;
+    padding: 32px;
+  }
+
+  .preview {
+    width: var(--preview-width);
+  }
+}
+
+.dialog {
+  width: min(calc(100% - 24px), var(--dialog-width), calc((100dvh - 112px) * var(--image-ratio) + 40px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+}
+
+.dialog::backdrop {
+  background: rgb(37 22 19 / 62%);
+}
+
+.dialog[open] {
+  animation: reveal 180ms ease-out;
+}
+
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
+}
+
+@keyframes reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+
+  .dialog[open] {
+    animation: none;
+  }
+}
