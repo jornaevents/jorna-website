@@ -29,6 +29,9 @@ import { MIN_LOADING_MS, SuggestLoading } from "@/components/SuggestLoading";
 
 type Step = "details" | "budget" | "traditions" | "photos";
 const MAX_PHOTOS = 3;
+// Slots whose packages are often priced per performer (a dhol player, a
+// dancer): without a count the engine can't price them and shows "on request".
+const PERFORMER_SLOTS = new Set(["dhol", "cultural_services"]);
 
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : "Something went wrong. Try again.");
 
@@ -51,6 +54,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
   const [guests, setGuests] = useState<string | null>(null);
   const [address, setAddress] = useState<Address | null>(null);
   const [budget, setBudget] = useState<string | null>(null);
+  const [performers, setPerformers] = useState("");
   const [traditions, setTraditions] = useState<string[]>(event.traditions ?? []);
   const [photos, setPhotos] = useState<string[]>(event.vibe_picks ?? []);
 
@@ -85,6 +89,9 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
   // The engine measures from the function's address, else the event's venue,
   // so an event with a venue booked can skip it.
   const needsAddress = event.venue_latitude == null;
+  const askPerformers = open.some((slot) => PERFORMER_SLOTS.has(slot));
+  // Optional: blank sends nothing.
+  const performerCount = askPerformers && performers.trim() ? Number(performers) : undefined;
   // Saved picks can outlive their photo or tradition (taken off the board or
   // the list); the backend refuses those, so only what's on screen is kept.
   const picks = photos.filter((id) => loaded.board.some((img) => img.image_id === id));
@@ -107,6 +114,10 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
     const count = Number(guestText);
     const street = toStreetAddress(addressValue);
     const started = Object.values(addressValue).some((v) => v.trim());
+    if (performerCount !== undefined && !(Number.isInteger(performerCount) && performerCount >= 1 && performerCount <= 500)) {
+      setError("Performers should be a whole number, or leave it blank.");
+      return null;
+    }
     if (!(count >= 1) || (needsAddress && !street) || (started && !isCompleteAddress(addressValue))) {
       setShowGaps(true);
       setError(
@@ -154,7 +165,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
     const minimum = new Promise((resolve) => window.setTimeout(resolve, MIN_LOADING_MS));
     try {
       const [res] = await Promise.all([
-        suggestVendors(event.event_id, { function_id: fn.function_id, budget: Number(budgetText), slots: open }),
+        suggestVendors(event.event_id, { function_id: fn.function_id, budget: Number(budgetText), slots: open, performer_count: performerCount }),
         minimum,
       ]);
       if (run.current !== id) return;
@@ -177,7 +188,7 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
     setBusy(true);
     setError(null);
     try {
-      const res = await acceptSuggestions(event.event_id, { function_id: fn.function_id, run_id: plan.run_id, add: ids });
+      const res = await acceptSuggestions(event.event_id, { function_id: fn.function_id, run_id: plan.run_id, add: ids, performer_count: performerCount });
       const next = { ...added };
       for (const [slot, serviceId] of bySlot) {
         const booking = res.added.find((a) => a.service_id === serviceId);
@@ -385,6 +396,21 @@ export function SuggestFlow({ event, open, back }: { event: EventItem; open: str
             Where it is{needsAddress ? "" : " (optional — we'll use your venue)"}
           </p>
           <AddressFields value={addressValue} onChange={setAddress} showGaps={showGaps} />
+          {askPerformers ? (
+            <label className="mt-5 block">
+              <span className="mb-1.5 block text-sm font-medium text-ink-soft">Performers (optional)</span>
+              <input
+                type="number"
+                min={1}
+                value={performers}
+                onChange={(e) => setPerformers(e.target.value)}
+                className="w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm"
+              />
+              <span className="mt-1 block text-xs text-ink-faint">
+                How many dhol players or dancers, so their packages can be priced.
+              </span>
+            </label>
+          ) : null}
         </>
       ) : step === "budget" ? (
         <>

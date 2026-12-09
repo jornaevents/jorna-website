@@ -1394,7 +1394,7 @@ export function getVibeBoard(): Promise<{ images: VibeBoardImage[] }> {
 /** One plan for one function: a pick and alternatives per open slot. */
 export function suggestVendors(
   eventId: string,
-  body: { function_id: string; budget: number; slots: string[]; slot_budgets?: Record<string, number> },
+  body: { function_id: string; budget: number; slots: string[]; slot_budgets?: Record<string, number>; performer_count?: number },
 ): Promise<SuggestionPlan> {
   return apiFetch<SuggestionPlan>(`/events/${eventId}/suggestions`, { method: "POST", body });
 }
@@ -1402,7 +1402,7 @@ export function suggestVendors(
 /** Put packages on the event as drafts for this function, or take drafts off. */
 export function acceptSuggestions(
   eventId: string,
-  body: { function_id: string; run_id?: string; add?: string[]; remove?: string[] },
+  body: { function_id: string; run_id?: string; add?: string[]; remove?: string[]; performer_count?: number },
 ): Promise<{ added: { service_id: string; booking_id: string }[]; removed: string[] }> {
   return apiFetch(`/events/${eventId}/suggestions/accept`, { method: "POST", body });
 }
