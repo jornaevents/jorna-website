@@ -2,6 +2,7 @@
 
 import { ApiError, apiFetch, apiUpload } from "@jorna/shared/lib/api";
 import type { CallFindings } from "./callFindings";
+import type { StreetAddress } from "@jorna/shared/lib/address";
 import type {
   Ledger,
   LedgerRow,
@@ -478,6 +479,10 @@ export interface ServiceInput {
   is_popular?: boolean;
   /** Null clears it. */
   vibe?: PackageVibe | null;
+  /** Up to three; when sent, the backend sets `vibe` to the first. */
+  vibes?: string[];
+  /** A venue's address as four fields; sets its location (backend 0100). */
+  address?: StreetAddress | null;
 }
 
 export function createService(input: ServiceInput): Promise<ServiceItem> {

@@ -49,6 +49,9 @@ const EDIT = "edit";
 function checklist(vendor: VendorDetail, services: ServiceItem[]) {
   const listed = services.filter((s) => s.status !== "hidden" && s.status !== "archived");
   return [
+    // Suggestions only offer vendors they can place on a map (backend 0100).
+    // Undefined from a backend older than that: not asked.
+    { done: vendor.address_complete !== false, label: "Add the address you travel from", href: EDIT },
     { done: Boolean(vendor.pfp_url), label: "Add a profile photo", href: EDIT },
     { done: (vendor.bio ?? "").trim().length >= 40, label: "Write a few lines about your business", href: EDIT },
     {
