@@ -56,4 +56,34 @@ test.describe("landing pages (For clients / For vendors)", () => {
     await page.goto("how-it-works/");
     await expect(page.getByRole("navigation", { name: "About Jorna" })).toBeVisible();
   });
+
+  test("vendors can browse features and enlarge screenshots", async ({ page }) => {
+    await page.goto("for-vendors/");
+
+    const business = page.getByRole("region", { name: "One workspace. Every next step." });
+    const workspace = business.getByRole("tab", { name: "Workspace" });
+    const leads = business.getByRole("tab", { name: "Leads & follow-ups" });
+    const bookings = business.getByRole("tab", { name: "Bookings" });
+    await expect(workspace).toHaveAttribute("aria-selected", "true");
+    await expect(business.getByRole("button", { name: "Previous feature" })).toBeDisabled();
+
+    await workspace.focus();
+    await workspace.press("ArrowRight");
+    await expect(leads).toBeFocused();
+    await expect(leads).toHaveAttribute("aria-selected", "true");
+
+    const enlarge = business.getByRole("button", { name: "Enlarge Leads & follow-ups screenshot" });
+    await enlarge.click();
+    const screenshot = page.getByRole("dialog", { name: "Leads & follow-ups" });
+    await expect(screenshot).toBeVisible();
+    await expect(screenshot.getByRole("img")).toHaveAttribute("src", /\/leads\.png$/);
+    await page.keyboard.press("Escape");
+    await expect(screenshot).toBeHidden();
+    await expect(enlarge).toBeFocused();
+
+    await page.getByRole("link", { name: "Bookings overview" }).click();
+    await expect(page).toHaveURL(/#bookings$/);
+    await expect(bookings).toHaveAttribute("aria-selected", "true");
+    await expect(business.getByRole("button", { name: "Next feature" })).toBeDisabled();
+  });
 });
