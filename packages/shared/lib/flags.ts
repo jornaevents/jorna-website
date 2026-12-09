@@ -39,3 +39,12 @@ export const SPECIAL_REQUESTS_ENABLED = process.env.NEXT_PUBLIC_SPECIAL_REQUESTS
  * must be on too. Turn on with NEXT_PUBLIC_CALLS_ENABLED=true.
  */
 export const CALLS_ENABLED = process.env.NEXT_PUBLIC_CALLS_ENABLED === "true";
+
+/**
+ * Suggest vendors v2 (backend DECISIONS #73): one plan for one function —
+ * details, budget, traditions, vibe board, then a pick per slot with
+ * alternatives. Off: /suggest stays the three-plan bundle builder. The
+ * backend's SUGGESTIONS_ENABLED must be on too. Turn on with
+ * NEXT_PUBLIC_SUGGESTIONS_ENABLED=true.
+ */
+export const SUGGESTIONS_ENABLED = process.env.NEXT_PUBLIC_SUGGESTIONS_ENABLED === "true";
