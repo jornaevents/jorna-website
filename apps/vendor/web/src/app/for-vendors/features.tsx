@@ -6,7 +6,7 @@ export const businessFeatures: FeatureSlide[] = [
     eyebrow: "THE JORNA VENDOR WORKSPACE",
     title: <>Less juggling.<br />More room for your craft.</>,
     description: "See your next event, leads that need attention, bookings, messages and calendar together. Start your day knowing what needs you.",
-    detail: <p className="text-xs leading-[18px]">Actual Jorna workspace · Values shown belong to the supplied dashboard example.</p>,
+    detail: <p className="text-xs leading-[18px]">The real Jorna workspace, shown with sample clients.</p>,
     image: {
       file: "workspace-overview",
       alt: "Jorna overview showing the next event, leads to follow up, client conversations and the calendar.",

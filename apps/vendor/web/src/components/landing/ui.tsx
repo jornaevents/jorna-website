@@ -252,7 +252,6 @@ export function LandingNav({
   getStarted,
   action,
   showMark = true,
-  mobileGetStartedOnly = false,
 }: {
   audience: string;
   links: NavLink[];
@@ -262,7 +261,6 @@ export function LandingNav({
   getStarted: string;
   action: NavLink;
   showMark?: boolean;
-  mobileGetStartedOnly?: boolean;
 }) {
   return (
     <header className="border-b border-(--l-line)">
@@ -285,7 +283,7 @@ export function LandingNav({
           <SmartLink href={signIn} className="text-[13px] text-(--l-ink) transition hover:text-(--l-maroon)">
             Sign in
           </SmartLink>
-          <SmartLink href={getStarted} className={`text-[13px] font-medium text-(--l-maroon) underline underline-offset-4 ${mobileGetStartedOnly ? "sm:hidden" : ""}`}>
+          <SmartLink href={getStarted} className="text-[13px] font-medium text-(--l-maroon) underline underline-offset-4">
             Get started
           </SmartLink>
           <span className="hidden sm:block">
