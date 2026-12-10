@@ -17,7 +17,9 @@ import { FormSkeleton } from "@/components/Skeletons";
 // comes back here (backend DECISIONS #32, #45).
 
 function InquireInner() {
-  const vendorId = useSearchParams().get("vendor");
+  const params = useSearchParams();
+  const vendorId = params.get("vendor");
+  const eventId = params.get("event") ?? undefined;
   // Kept with the id it was loaded for, so a different ?vendor= reads as
   // loading until its own answer arrives.
   const [loaded, setLoaded] = useState<{ id: string; vendor: VendorDetail | null; error: string | null } | null>(null);
@@ -78,7 +80,7 @@ function InquireInner() {
         Tell them about your event. They&apos;ll get it straight away and reply in your messages on Jorna.
       </p>
       <Card className="relative mt-6 p-5 sm:p-6">
-        <InquiryForm vendorId={vendor.vendor_id} vendorName={name} />
+        <InquiryForm key={`${vendor.vendor_id}:${eventId ?? ""}`} vendorId={vendor.vendor_id} vendorName={name} eventId={eventId} />
       </Card>
       <p className="mt-6 text-sm text-ink-faint">
         <Link href={`/vendor?id=${vendor.vendor_id}`} className="hover:text-ink hover:underline">

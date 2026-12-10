@@ -295,3 +295,25 @@ test.describe("inquiry form", () => {
     expect(api.requestsTo("POST", "/vendors/vendor-1/inquiries")[0].body).toMatchObject({ guest_count: 250 });
   });
 });
+
+test("the only upcoming event is prefilled and can be cleared before sending", async ({ page, api }) => {
+  await loginAs(page, api);
+  mockVendor(api);
+  api.get("/events", [{
+    event_id: "event-1", name: "Family Sangeet", event_type: "Sangeet",
+    date_iso: DATE, location: "Edison, NJ", guest_count: 150,
+  }]);
+  api.post("/vendors/vendor-1/inquiries", SENT);
+  await page.goto("inquire/?vendor=vendor-1");
+
+  const picker = page.getByLabel("Which event is this for?");
+  await expect(picker).toHaveValue("event-1");
+  await expect(page.getByLabel("What's the event?")).toHaveValue("Sangeet");
+  await expect(page.getByLabel("City & state")).toHaveValue("Edison, NJ");
+  await picker.selectOption({ label: "Not for an event yet" });
+  await page.getByRole("button", { name: "Send inquiry" }).click();
+  await expect(page.getByRole("status")).toContainText("will reply");
+  expect(api.requestsTo("POST", "/vendors/vendor-1/inquiries")[0].body).toMatchObject({
+    event_id: null, event_date_iso: DATE, guest_count: 150,
+  });
+});

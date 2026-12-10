@@ -551,6 +551,7 @@ function MarketplaceInner() {
               <VendorCard
                 key={`${item.vendor_id}-${item.service_name ?? ""}`}
                 item={item}
+                eventId={searchParams.get("event") ?? undefined}
                 quantity={quantity}
                 saved={item.service_id ? shortlist.isSaved(item.service_id) : false}
                 // A row with no package id has nothing to save — no heart.

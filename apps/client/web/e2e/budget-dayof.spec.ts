@@ -1,5 +1,5 @@
 import { test, expect, loginAs } from "./support/fixtures";
-import { mockBundleBooking, mockBundleDetail } from "./support/mock-data";
+import { mockBundleBooking, mockBundleDetail, mockEventVendor } from "./support/mock-data";
 
 // The Budget and Day-of tabs of the event workspace (client redesign PR 10).
 
@@ -14,6 +14,14 @@ test.beforeEach(async ({ page, api }) => {
   api.error("GET", "/vendors/me", 404, "Not a vendor");
   api.get("/conversations/unread-count", { unread_count: 0 });
   api.get("/events", [EVENT]);
+  api.get("/events/event-1/vendors", {
+    event_id: "event-1", open_categories: [], category_count: 2, booked_category_count: 1, committed_cents: 250000,
+    vendors: [
+      mockEventVendor({ payment_schedule: schedule }),
+      mockEventVendor({ id: "cater", vendor_name: "Royal Caterers", stage: "negotiation", contract_status: "sent", signed_at: null,
+        price: { amount_cents: 1145000, rate_cents: null, unit: null } }),
+    ],
+  });
   api.get("/bundles", [
     mockBundleDetail({
       status: "sent",

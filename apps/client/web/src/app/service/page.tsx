@@ -251,7 +251,7 @@ function Stepper({
  * Nothing here is booked or saved. The real quantity is set on the request
  * form, and the backend recomputes before anyone is charged.
  */
-function PricePanel({ service }: { service: ServiceItem }) {
+function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: string }) {
   const kind = priceUnitKind(service.price_unit);
   const unitLabel = priceUnitLabel(service.price_unit);
   const key = quantityKey(kind);
@@ -329,6 +329,7 @@ function PricePanel({ service }: { service: ServiceItem }) {
           size="lg"
           label="Send an inquiry"
           prefill={{ serviceId: service.service_id }}
+          eventId={eventId}
         />
         {/* Beside the request, not instead of it. A client who isn't ready to
             book had one option on this page and it was a commitment — so the
@@ -423,6 +424,7 @@ function ReviewsSection({
 function ServiceInner() {
   const params = useSearchParams();
   const serviceId = params.get("id");
+  const eventId = params.get("event") ?? undefined;
 
   const [service, setService] = useState<ServiceItem | null>(null);
   const [vendor, setVendor] = useState<VendorDetail | null>(null);
@@ -534,7 +536,7 @@ function ServiceInner() {
           {/* Priced panel sits here on mobile — above the fold, under the facts
               it depends on — and moves to the sticky column on desktop. */}
           <div className="mt-7 lg:hidden">
-            <PricePanel service={service} />
+            <PricePanel service={service} eventId={eventId} />
           </div>
 
           {service.description ? (
@@ -601,7 +603,7 @@ function ServiceInner() {
         </div>
 
         <aside className="hidden lg:block lg:sticky lg:top-6">
-          <PricePanel service={service} />
+          <PricePanel service={service} eventId={eventId} />
         </aside>
       </div>
     </div>

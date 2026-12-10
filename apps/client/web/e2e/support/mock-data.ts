@@ -244,3 +244,15 @@ export function mockServiceTaxonomy() {
     ],
   };
 }
+
+export function mockEventVendor(overrides = {}) {
+  return {
+    id: "vendor-photo:photography", vendor_id: "vendor-photo", vendor_name: "Lens & Light",
+    category: "photography", service_id: "photo-service", service_name: "Wedding photos",
+    stage: "booked", source: "booking", price: { amount_cents: 250000, rate_cents: null, unit: null },
+    currency: "usd", booking_id: "bk-photo", lead_id: null, conversation_id: "photo-chat",
+    plan_booking_id: null, bundle_id: null, contract_status: "signed",
+    signed_at: "2019-12-01T00:00:00Z", payment_schedule: null,
+    payment_methods: { venmo: "@lensandlight", zelle: null }, next_action: null, ...overrides,
+  };
+}
