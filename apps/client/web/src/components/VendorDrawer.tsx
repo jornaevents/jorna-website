@@ -9,7 +9,7 @@ import { Button, LinkButton } from "@jorna/shared/components/ui";
 import { Drawer } from "@/components/Drawer";
 import { PaymentSchedule } from "@/components/PaymentSchedule";
 import { ServiceSwapPanel } from "@/components/ServiceSwapPanel";
-import { cancelBooking, getBundle, getMyBooking, markContractDepositSent, markInstallmentSent, openBookingThread, proposeDetail, removeBookingFromBundle } from "@/lib/jorna";
+import { cancelBooking, getBundle, getMyBooking, markContractDepositSent, markInstallmentSent, openBookingThread, proposeDetail, removeBookingFromBundle, sendConversationMessage } from "@/lib/jorna";
 import { centsMoney, contractInChatPath, paymentRows, shortDate, utcToday } from "@/lib/contract";
 import { EVENT_STAGES, eventVendorAction, eventVendorCategory, eventVendorPrice } from "@/lib/eventVendors";
 import type { BundleBooking, EventVendor, Installment } from "@/lib/types";
@@ -26,6 +26,7 @@ export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
   const [notice, setNotice] = useState("");
   const [panel, setPanel] = useState<"date" | "remove" | null>(null);
   const [date, setDate] = useState("");
+  const [reason, setReason] = useState("");
   const [swap, setSwap] = useState<{ booking: BundleBooking; eventName: string; bundleId: string } | null>(null);
   const vendor = row.vendor_name ?? "Vendor";
   const action = row.next_action;
@@ -36,6 +37,10 @@ export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
     ? { bundleId: row.bundle_id, bookingId: row.plan_booking_id } : null;
   const manualBooking = row.stage === "booked" && row.booking_id && row.payment_methods !== null ? row.booking_id : null;
   const schedule = paymentRows(row);
+  // What the client has already sent, shown before they cancel.
+  const sentCents = (row.payment_schedule ?? [])
+    .filter((item) => item.marked_paid_at || item.confirmed_at)
+    .reduce((sum, item) => sum + item.amount_cents, 0);
   const legacyDeposit = action?.kind === "pay" && !action.installment_id ? action : null;
 
   async function run(key: string, work: () => Promise<void>) {
@@ -192,16 +197,46 @@ export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
           <Button type="submit" disabled={!date || Boolean(busy)} size="md">Send date-change request</Button>
         </form>
       ) : null}
-      {panel === "remove" ? (
+      {panel === "remove" && pick ? (
         <div className="mt-3 grid gap-2 rounded-xl bg-panel p-3 text-sm">
-          <p>{pick ? "Remove this package from the event?" : "Cancel this booking? Any direct payments are handled with your vendor."}</p>
+          <p>Remove this package from the event?</p>
           <Button size="md" disabled={Boolean(busy)} onClick={() => void run("remove", async () => {
-            if (pick) await removeBookingFromBundle(pick.bundleId, pick.bookingId);
-            else if (manualBooking) await cancelBooking(manualBooking);
+            await removeBookingFromBundle(pick.bundleId, pick.bookingId);
             onClose();
             onChanged();
-          })}>{pick ? "Confirm removal" : "Confirm cancellation"}</Button>
+          })}>Confirm removal</Button>
         </div>
+      ) : null}
+      {panel === "remove" && !pick && manualBooking ? (
+        <form className="mt-3 grid gap-2 rounded-xl bg-panel p-3 text-sm" onSubmit={(event) => {
+          event.preventDefault();
+          const why = reason.trim();
+          if (!why) return;
+          void run("remove", async () => {
+            // The vendor hears why in your chat before the booking is cancelled.
+            await sendConversationMessage(await thread(), `I'm cancelling this booking. Reason: ${why}`);
+            await cancelBooking(manualBooking);
+            onClose();
+            onChanged();
+          });
+        }}>
+          <p className="font-semibold text-ink">Cancel your booking with {vendor}?</p>
+          <p className="text-ink-soft">
+            Your signed contract&apos;s cancellation terms still apply
+            {contractPath ? <> — <Link href={contractPath} className="font-semibold text-gold hover:underline">read them</Link></> : null}.
+            {sentCents > 0 ? <> You&apos;ve marked {centsMoney(sentCents)} as sent; any refund is settled with your vendor.</> : <> Any direct payments are settled with your vendor.</>}
+          </p>
+          <p className="text-ink-soft">
+            Consider agreeing it with them first
+            {chatPath ? <> in <Link href={chatPath} className="font-semibold text-gold hover:underline">your chat</Link></> : " in your chat"}.
+          </p>
+          <label className="grid gap-1">
+            <span className="text-xs font-semibold text-ink-soft">Reason (sent to your vendor)</span>
+            <textarea required rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)}
+              className="rounded-lg border border-line bg-card px-3 py-2 text-sm" />
+          </label>
+          <Button type="submit" size="md" disabled={!reason.trim() || Boolean(busy)}>Confirm cancellation</Button>
+        </form>
       ) : null}
       {notice ? <p role="status" className="mt-3 text-sm text-green">{notice}</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm text-maroon dark:text-gold">{error}</p> : null}

@@ -197,3 +197,25 @@ test("adding a category updates the event and refreshes Still to find", async ({
     services_needed: ["photography", "catering", "dj", "mehndi"],
   });
 });
+
+test("cancelling a booked vendor asks why, tells them in chat, then cancels", async ({ page, api }) => {
+  await loginAs(page, api);
+  mock(api);
+  api.post("/conversations/photo-chat/messages", { message_id: "message-1" });
+  api.post("/payments/bookings/:id/cancel", { message: "Cancelled", refund_cents: 0, vendor_cancellation_cents: 0, payment_status: "cancelled" });
+  await page.goto("event/?id=event-1");
+
+  await page.getByRole("region", { name: "Your vendors" }).getByRole("button", { name: /Lens & Light/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Lens & Light" });
+  await drawer.getByRole("button", { name: "Cancel booking" }).click();
+  await expect(drawer.getByRole("link", { name: "read them" })).toBeVisible();
+  const confirm = drawer.getByRole("button", { name: "Confirm cancellation" });
+  await expect(confirm).toBeDisabled();
+  await drawer.getByLabel("Reason (sent to your vendor)").fill("We moved the date");
+  await confirm.click();
+
+  await expect.poll(() => api.requestsTo("POST", "/payments/bookings/bk-photo/cancel").length).toBe(1);
+  expect(api.requestsTo("POST", "/conversations/photo-chat/messages")[0].body).toEqual({
+    content: "I'm cancelling this booking. Reason: We moved the date",
+  });
+});

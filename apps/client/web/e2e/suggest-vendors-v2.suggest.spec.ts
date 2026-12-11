@@ -32,6 +32,11 @@ function mock(api: ApiMock, { event = EVENT, functions = [FN], board = [{ image_
   api.error("GET", "/vendors/me", 404, "Not a vendor");
   api.get("/conversations/unread-count", { unread_count: 0 });
   api.get("/events", [event]);
+  // /suggest takes the open slots from the event's vendors (backend 0104).
+  api.get("/events/:id/vendors", {
+    event_id: event.event_id, vendors: [], open_categories: event.services_needed,
+    category_count: event.services_needed.length, booked_category_count: 0, committed_cents: 0,
+  });
   api.get("/bundles", []);
   api.get("/taxonomy", TAXONOMY);
   api.get("/events/:id/guests", { functions, guests: [], headcount: [], invite_link: null });
