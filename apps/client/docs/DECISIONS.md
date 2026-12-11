@@ -583,3 +583,16 @@ retried up to three times. Hanging up, or the call ending, stops it and sends th
 marked final; a browser that can't record still sends an empty final so the transcript doesn't
 wait on it. Neither app shows a transcript.
 
+## Decision: Suggest vendors plans one function at a time (2026-12-05)
+
+Suggest vendors v2 (backend DECISIONS #73), behind `NEXT_PUBLIC_SUGGESTIONS_ENABLED` and the
+backend's `SUGGESTIONS_ENABLED`; off, `/suggest` stays the three-plan bundle builder.
+`components/SuggestFlow.tsx` asks for the function's guests and street address (saved to the
+function — the engine measures distance from it; optional once a venue is booked), the budget,
+the event's traditions and up to three vibe-board photos (saved to the event), then shows one
+pick per open slot with alternatives to swap in. An event with no functions gets one named after
+it. The total is recomputed on the page from what's shown (`lib/suggestions.ts`), naming slots
+priced on request instead of counting them. Add and Undo go through
+`/events/{id}/suggestions/accept`, which makes and deletes drafts; a pick already on the event
+isn't offered again, since accept would book it twice. The photo step is asked whenever the board
+has photos: open slots are the old slot keys, which the client's taxonomy can't place in a group.

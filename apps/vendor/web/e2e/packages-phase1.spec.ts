@@ -83,7 +83,7 @@ test.describe("packages — Phase 1", () => {
     await expect(page.getByLabel("Deposit (%)").first()).toHaveAttribute("placeholder", "25");
     await page.getByLabel("Cancellation window (days)").first().fill("30");
 
-    // Vibe: picking the chosen one again clears it.
+    // Vibe words: picking a chosen one again takes it off.
     await page.getByRole("button", { name: "Modern" }).click();
     await page.getByRole("button", { name: "Modern" }).click();
     await page.getByRole("button", { name: "Playful" }).click();
@@ -103,6 +103,7 @@ test.describe("packages — Phase 1", () => {
       deposit_percent: null,
       cancellation_window_hours: 720,
       status: "hidden",
+      vibes: ["playful"],
       vibe: "playful",
     });
     expect(call.body).not.toHaveProperty("experience");

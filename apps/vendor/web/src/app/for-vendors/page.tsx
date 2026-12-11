@@ -20,6 +20,8 @@ import { FeatureCarousel } from "./feature-carousel";
 import { businessFeatures, contractFeatures, storefrontFeatures } from "./features";
 
 const assets = "/app/img/for-vendors";
+/** The slide the #bookings link and the footer's "Bookings overview" open. */
+const bookingsSlide = businessFeatures.findIndex((slide) => slide.label === "Bookings");
 const contact = "mailto:jornaevents@gmail.com";
 const section = `${wrap} flex scroll-mt-4 flex-col gap-6 py-16 lg:gap-8 lg:py-24`;
 const sectionCopy = "text-[17px] leading-[1.65] text-(--l-ink-soft)";
@@ -102,7 +104,7 @@ export default function ForVendorsPage() {
 
   useEffect(() => {
     function selectBookingsFromHash() {
-      if (window.location.hash === "#bookings") setBusinessSlide(2);
+      if (window.location.hash === "#bookings") setBusinessSlide(bookingsSlide);
     }
 
     selectBookingsFromHash();
@@ -123,7 +125,6 @@ export default function ForVendorsPage() {
         getStarted={join}
         action={{ label: "Join as a vendor", href: join }}
         showMark={false}
-        mobileGetStartedOnly
       />
 
       <main>
@@ -168,7 +169,7 @@ export default function ForVendorsPage() {
         <section id="business-tools" className="relative flex scroll-mt-4 flex-col gap-5 bg-[#ede1d2] py-6" aria-labelledby="business-tools-title">
           <span id="bookings" className="absolute top-0 scroll-mt-4" />
           <div className={`${wrap} flex flex-col gap-3 leading-[normal]`}>
-            <p className="text-xs text-[#946620]">YOUR DAY, ORGANISED</p>
+            <p className="text-xs text-[#946620]">YOUR DAY, ORGANIZED</p>
             <h2 id="business-tools-title" className="l-serif text-[clamp(32px,3vw,40px)] font-medium text-(--l-maroon)">
               One workspace. Every next step.
             </h2>
@@ -179,7 +180,7 @@ export default function ForVendorsPage() {
 
         <section id="storefront" className="flex scroll-mt-4 flex-col gap-6 py-16 lg:gap-9 lg:py-24" aria-labelledby="storefront-title">
           <div className={`${wrap} flex flex-col gap-6 lg:gap-9`}>
-            <p className={sectionLabel}>01 / YOUR STOREFRONT</p>
+            <p className={sectionLabel}>04 / YOUR STOREFRONT</p>
             <h2 id="storefront-title" className={sectionTitle}>Your work. Your story.<br />Your own storefront.</h2>
             <p className={sectionCopy}>
               Show clients what they can book with you. Build your profile, add individually priced offerings,
@@ -191,7 +192,7 @@ export default function ForVendorsPage() {
 
         <section id="contracts" className="flex scroll-mt-4 flex-col gap-6 bg-[#ede1d2] py-16 lg:gap-8 lg:py-24" aria-labelledby="contracts-title">
           <div className={`${wrap} flex flex-col gap-6 lg:gap-8`}>
-            <p className={sectionLabel}>04 / CONTRACTS &amp; SIGNATURES</p>
+            <p className={sectionLabel}>05 / CONTRACTS &amp; SIGNATURES</p>
             <h2 id="contracts-title" className={sectionTitle}>Clear terms.<br />A confident start.</h2>
             <p className={sectionCopy}>
               Create, send and manage agreements in one document workspace. See drafts, contracts waiting on your client,
@@ -202,7 +203,7 @@ export default function ForVendorsPage() {
         </section>
 
         <section className={section}>
-          <p className={sectionLabel}>05 / EARNINGS &amp; PAYMENTS</p>
+          <p className={sectionLabel}>06 / EARNINGS &amp; PAYMENTS</p>
           <h2 className={sectionTitle}>Know what’s received.<br />See what’s still to come.</h2>
           <p className={sectionCopy}>
             Track retainers and final balances against your booking contracts. See received, due-soon and scheduled
@@ -224,7 +225,7 @@ export default function ForVendorsPage() {
           <SectionIntro
             eyebrow="From your first hello to the event itself"
             lines={["One home for the work", "behind the celebration."]}
-            body="A considered way to present your business and keep the next steps organised, without losing the personal touch."
+            body="A considered way to present your business and keep the next steps organized, without losing the personal touch."
           />
           <Steps
             steps={[
@@ -277,7 +278,7 @@ export default function ForVendorsPage() {
             title: "Your business",
             links: [
               { label: "Your storefront", href: "#storefront" },
-              { label: "Bookings overview", href: "#bookings", onClick: () => setBusinessSlide(2) },
+              { label: "Bookings overview", href: "#bookings", onClick: () => setBusinessSlide(bookingsSlide) },
               { label: "Create contracts", href: "#contracts" },
             ],
           },

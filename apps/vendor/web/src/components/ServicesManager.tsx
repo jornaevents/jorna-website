@@ -17,7 +17,7 @@
 // terms that override the vendor's defaults. Years in business moved to the
 // vendor's own profile — it was asked again on every package.
 
-import { isCompleteLocation } from "@jorna/shared/lib/address";
+import { isCompleteLocation, parseAddress, toStreetAddress } from "@jorna/shared/lib/address";
 import { useEffect, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { ApiError } from "@jorna/shared/lib/api";
 import {
@@ -35,6 +35,7 @@ import {
   priceUnitLabel,
   usableMedia,
   type MediaItem,
+  type PackageVibe,
   type PackageStatus,
   type ServiceItem,
   type TaxonomyCategory,
@@ -49,8 +50,9 @@ import { VenueLocationFields } from "@/components/packages/VenueLocationFields";
 import { PackageServiceField } from "@/components/packages/PackageServiceField";
 import { AttributeFields } from "@/components/packages/AttributeFields";
 import { useTaxonomy } from "@jorna/shared/lib/taxonomy";
+import { WordPicker } from "@jorna/shared/components/WordPicker";
 import {
-  PACKAGE_VIBES,
+  vibeWords,
   PRICE_UNITS,
   bestFor,
   blank,
@@ -58,7 +60,7 @@ import {
   formFrom,
   hasCustomTerms,
   money,
-  vibeLabel,
+  vibesLabel,
   type FormState,
 } from "@/components/packages/packageForm";
 
@@ -361,8 +363,13 @@ export function ServicesManager({
         require_guest_count: form.require_guest_count,
         require_performer_count: form.require_performer_count,
         is_popular: form.is_popular,
-        vibe: form.vibe ?? null,
+        vibes: form.vibes ?? [],
+        // The first word, for a backend that only knows the single vibe.
+        vibe: (form.vibes?.[0] as PackageVibe | undefined) ?? null,
         location: form.location || null,
+        // A venue's address as its four fields too, which the backend keeps
+        // apart from the one-line location (backend 0100).
+        ...(isVenue ? { address: toStreetAddress(parseAddress(form.location)) } : {}),
         venue_latitude: form.venue_latitude,
         venue_longitude: form.venue_longitude,
         status: form.status,
@@ -838,22 +845,14 @@ export function ServicesManager({
               </div>
             ) : null}
 
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-ink-soft">Vibe</p>
-              <div role="radiogroup" aria-label="Vibe" className="flex flex-wrap gap-2">
-                {PACKAGE_VIBES.map((v) => (
-                  <Chip
-                    key={v.value}
-                    active={form.vibe === v.value}
-                    // Picking the chosen one again clears it — a vibe is optional.
-                    onClick={() => setForm({ ...form, vibe: form.vibe === v.value ? null : v.value })}
-                  >
-                    {v.label}
-                  </Chip>
-                ))}
-              </div>
-              <p className="mt-1 text-xs text-ink-faint">The feel of this package, so clients can find the right fit.</p>
-            </div>
+            <WordPicker
+              label="Vibe"
+              max={3}
+              words={vibeWords(taxonomy)}
+              value={form.vibes ?? []}
+              onChange={(vibes) => setForm({ ...form, vibes })}
+              hint="The feel of this package, so clients can find the right fit. Leave it empty to use your profile's."
+            />
 
             <label className="flex items-start gap-2.5">
               <input
@@ -1110,7 +1109,7 @@ export function ServicesManager({
                       [s.price_unit === "event" || !s.price_unit ? "Price" : "Starting price", `${money(s.price)} ${unit}`.trim()],
                       ["Add-ons", s.add_ons?.length ? s.add_ons.map((a) => a.name).join(", ") : "None"],
                       ["Listing", s.status === "hidden" ? "Private" : "Public"],
-                      ["Vibe", vibeLabel(s.vibe)],
+                      ["Vibe", vibesLabel(s, taxonomy)],
                     ].map(([label, value]) => (
                       <div key={label} className="min-w-0 border-b border-r border-line-soft px-3 py-2.5 [&:nth-child(2n)]:border-r-0">
                         <dt className="text-[0.68rem] font-semibold uppercase tracking-[0.06em] text-ink-faint">{label}</dt>

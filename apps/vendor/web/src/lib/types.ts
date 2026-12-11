@@ -2,6 +2,7 @@
 // backend Pydantic schemas so responses decode without transformation.
 
 import { priceUnitKind, priceUnitLabel, type PriceUnitKind } from "@jorna/shared/lib/priceUnits";
+import type { StreetAddress } from "@jorna/shared/lib/address";
 import type { InquiryMeta } from "@jorna/shared/components/InquiryCard";
 
 // Shared with the other app (packages/shared); re-exported so imports from
@@ -283,6 +284,14 @@ export interface VendorDetail {
   /** Old categories that don't say which service yet ("Beauty"), with the
    *  services to choose from — the "Which of these do you offer?" prompt. */
   service_picks_needed?: ServicePickNeeded[];
+  /** Up to three vibe words, and the traditions the vendor knows well — keys
+   *  from GET /taxonomy (backend 0101). Absent from an older backend. */
+  vibes?: string[];
+  traditions?: string[];
+  /** Where the vendor travels from (backend 0100). Private: only GET
+   *  /vendors/me returns it, and only its pin is used, for distance. */
+  address?: StreetAddress | null;
+  address_complete?: boolean;
   rating?: number | null;
   num_events?: number | null;
   travel_radius_miles?: number | null;
@@ -406,6 +415,10 @@ export interface ServiceItem {
   is_popular?: boolean;
   /** The package's feel, picked by the vendor; null until they pick (backend 0086). */
   vibe?: PackageVibe | null;
+  /** Up to three vibe words (backend 0101); `vibe` is the first of them. */
+  vibes?: string[];
+  /** A venue's address as four fields (backend 0100). */
+  address?: StreetAddress | null;
 }
 
 /** The six the backend accepts (routers/services.py PACKAGE_VIBES). */
@@ -830,6 +843,9 @@ export interface VendorCreateInput {
 
 export interface VendorUpdateInput {
   bio?: string;
+  vibes?: string[];
+  traditions?: string[];
+  address?: StreetAddress | null;
   category?: string;
   subcategory?: string | null;
   specializations?: VendorSpecialization[];

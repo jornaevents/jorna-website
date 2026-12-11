@@ -6,7 +6,7 @@ export const businessFeatures: FeatureSlide[] = [
     eyebrow: "THE JORNA VENDOR WORKSPACE",
     title: <>Less juggling.<br />More room for your craft.</>,
     description: "See your next event, leads that need attention, bookings, messages and calendar together. Start your day knowing what needs you.",
-    detail: <p className="text-xs leading-[18px]">Actual Jorna workspace · Values shown belong to the supplied dashboard example.</p>,
+    detail: <p className="text-xs leading-[18px]">The real Jorna workspace, shown with sample clients.</p>,
     image: {
       file: "workspace-overview",
       alt: "Jorna overview showing the next event, leads to follow up, client conversations and the calendar.",
@@ -101,10 +101,9 @@ export const contractFeatures: FeatureSlide[] = [
     tone: "cream",
     image: {
       file: "signed-agreement",
-      alt: "Signed agreement showing the wedding arrangements, payment schedule and signing information.",
+      alt: "Signed agreement showing the package, total, payment schedule and terms between the vendor and the client.",
       preview: [471.698, 456],
       expanded: [617, 596],
-      crop: { width: "156.25%", height: "188.68%", left: "-41.41%", top: "-2.83%" },
     },
   },
 ];

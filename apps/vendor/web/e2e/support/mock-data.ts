@@ -168,6 +168,20 @@ export function mockServiceTaxonomy() {
         ],
       },
     ],
+    vibe_words: [
+      { key: "elegant", label: "Elegant" },
+      { key: "traditional", label: "Traditional" },
+      { key: "modern", label: "Modern" },
+      { key: "fusion", label: "Fusion" },
+      { key: "playful", label: "Playful" },
+      { key: "minimal", label: "Minimal" },
+    ],
+    vibe_groups: ["photo_video", "beauty"],
+    traditions: [
+      { key: "punjabi", label: "Punjabi" },
+      { key: "gujarati", label: "Gujarati" },
+      { key: "sikh", label: "Sikh" },
+    ],
   };
 }
 

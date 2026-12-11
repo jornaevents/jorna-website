@@ -3,12 +3,11 @@
 // fields while typing, parsed in ServicesManager's save()).
 
 import type { ServiceInput } from "@/lib/jorna";
-import { taxonomyLabel, type Taxonomy } from "@jorna/shared/lib/taxonomy";
+import { taxonomyLabel, type Taxonomy, type TaxonomyWord } from "@jorna/shared/lib/taxonomy";
 import {
   categoryLabel,
   type AddOn,
   type PackageAttributeValue,
-  type PackageVibe,
   type ServiceItem,
   type TaxonomyCategory,
 } from "@/lib/types";
@@ -35,18 +34,30 @@ export function bestFor(s: ServiceItem, categories: TaxonomyCategory[], taxonomy
   return sub?.label ?? cat?.label ?? (s.category ? categoryLabel(s.subcategory || s.category) : "Any event");
 }
 
-/** In the order the picker shows them. */
-export const PACKAGE_VIBES: { value: PackageVibe; label: string }[] = [
-  { value: "elegant", label: "Elegant" },
-  { value: "traditional", label: "Traditional" },
-  { value: "modern", label: "Modern" },
-  { value: "fusion", label: "Fusion" },
-  { value: "playful", label: "Playful" },
-  { value: "minimal", label: "Minimal" },
+/** The words the picker offers: GET /taxonomy's list, or the six a package
+ *  could always have, from an older backend. */
+const PACKAGE_VIBES: TaxonomyWord[] = [
+  { key: "elegant", label: "Elegant" },
+  { key: "traditional", label: "Traditional" },
+  { key: "modern", label: "Modern" },
+  { key: "fusion", label: "Fusion" },
+  { key: "playful", label: "Playful" },
+  { key: "minimal", label: "Minimal" },
 ];
 
-export function vibeLabel(v: PackageVibe | null | undefined): string {
-  return PACKAGE_VIBES.find((x) => x.value === v)?.label ?? "Not set";
+export function vibeWords(taxonomy: Taxonomy | null): TaxonomyWord[] {
+  return taxonomy?.vibe_words ?? PACKAGE_VIBES;
+}
+
+/** A package's words, from `vibes`, or the single `vibe` an older backend sends. */
+export function packageVibes(s: Pick<ServiceItem, "vibe" | "vibes">): string[] {
+  return s.vibes?.length ? s.vibes : s.vibe ? [s.vibe] : [];
+}
+
+export function vibesLabel(s: Pick<ServiceItem, "vibe" | "vibes">, taxonomy: Taxonomy | null): string {
+  const words = vibeWords(taxonomy);
+  const labels = packageVibes(s).map((k) => words.find((w) => w.key === k)?.label ?? k);
+  return labels.length ? labels.join(" · ") : "Not set";
 }
 
 // The rate's multiplier. "event" is a flat price — everything else needs a
@@ -115,7 +126,7 @@ export const blank: FormState = {
   require_guest_count: false,
   require_performer_count: false,
   is_popular: false,
-  vibe: null,
+  vibes: [],
   status: "active",
   included_hours: "",
   inclusionsText: "",
@@ -141,7 +152,7 @@ export function formFrom(s: ServiceItem): FormState {
     require_guest_count: Boolean(s.require_guest_count),
     require_performer_count: Boolean(s.require_performer_count),
     is_popular: Boolean(s.is_popular),
-    vibe: s.vibe ?? null,
+    vibes: packageVibes(s),
     location: s.location ?? "",
     venue_latitude: s.venue_latitude ?? null,
     venue_longitude: s.venue_longitude ?? null,

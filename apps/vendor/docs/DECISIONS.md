@@ -1536,3 +1536,19 @@ transcript: a new section the first time, a new line after that, nothing when th
 there (`addSpecialRequest` in `lib/specialRequests`). The inquiry note's "Add as a Special requests
 section" goes through the same function, so a section started from a call doesn't block the note.
 Use all takes agreed requests too. The vendor edits or removes the section like any other.
+
+## Decision: vendors give a private street address, vibe words and traditions (2026-12-05)
+
+Suggest vendors v2, PR 5 (backend 0100 and 0101). Onboarding's "Where you work" step now asks for
+the street address the vendor travels from, required, under the public city; the Edit profile
+popup edits it, and the profile checklist asks a vendor who has none (`address_complete: false`).
+It's sent as four fields (`toStreetAddress` in `@jorna/shared/lib/address`) and is private: the
+backend only uses its pin, for distance in suggestions, which leave out vendors it can't place.
+
+The popup also takes up to three vibe words — only from a vendor who sells something whose look
+clients choose (`hasVisualService`: the taxonomy's `vibe_groups`) — and the traditions they know
+well. A package picks up to three of its own words in the editor (`vibes`), with `vibe` sent as the
+first for a backend older than 0101; a venue package also sends its address as four fields. Both
+word lists come from `GET /taxonomy` (`WordPicker`), so nothing here hard-codes them beyond the
+six package words an older backend falls back to.
+

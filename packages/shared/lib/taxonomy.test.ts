@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expand, matchScore, popularServices, searchServices, taxonomyLabel, type Taxonomy } from "./taxonomy";
+import { expand, hasVisualService, matchScore, toggleWord, popularServices, searchServices, taxonomyLabel, type Taxonomy } from "./taxonomy";
 
 const svc = (key: string, label: string, synonyms: string[] = [], popular: number | null = null) => ({
   key,
@@ -68,5 +68,24 @@ describe("taxonomy helpers", () => {
     expect(taxonomyLabel(tax, "beauty")).toBe("Beauty");
     expect(taxonomyLabel(tax, "unknown_key")).toBe("unknown_key");
     expect(taxonomyLabel(null, "dj")).toBe("dj");
+  });
+});
+
+describe("hasVisualService", () => {
+  it("is true when a service is in a group whose look is chosen", () => {
+    const withGroups = { ...tax, vibe_groups: ["beauty"] };
+    expect(hasVisualService(withGroups, ["dj", "mehndi_artist"])).toBe(true);
+    expect(hasVisualService(withGroups, ["dj"])).toBe(false);
+    // An older backend sends no groups: nothing asks for vibe words.
+    expect(hasVisualService(tax, ["mehndi_artist"])).toBe(false);
+  });
+});
+
+describe("toggleWord", () => {
+  it("adds, removes, and stops at the limit", () => {
+    expect(toggleWord(["a"], "b", 3)).toEqual(["a", "b"]);
+    expect(toggleWord(["a", "b"], "a", 3)).toEqual(["b"]);
+    expect(toggleWord(["a", "b", "c"], "d", 3)).toEqual(["a", "b", "c"]);
+    expect(toggleWord(["a", "b", "c"], "c", 3)).toEqual(["a", "b"]);
   });
 });
