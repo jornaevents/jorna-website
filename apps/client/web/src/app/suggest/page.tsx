@@ -20,7 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@jorna/shared/lib/api";
 import { Button, LinkButton } from "@jorna/shared/components/ui";
-import { deleteBundle, generateBundles, listBundles, listEvents } from "@/lib/jorna";
+import { deleteBundle, generateBundles, getEventVendors, listEvents } from "@/lib/jorna";
 import { prettyDate, toCelebrations, type Celebration } from "@/lib/myEvents";
 import { unchosenBundleIds } from "@/lib/planning";
 import { categoryLabel, priceLine, type BundleItem, type BundleOption } from "@/lib/types";
@@ -45,7 +45,7 @@ function planOption(options: BundleOption[], match: string): BundleOption | null
   return options.find((o) => o.label.toLowerCase().includes(match)) ?? null;
 }
 
-function Slot({ item, guests }: { item: BundleItem; guests: number | null }) {
+function Slot({ item, guests, eventId }: { item: BundleItem; guests: number | null; eventId: string }) {
   const price = priceLine({ price: item.price_min, price_unit: item.price_unit, price_pending_quantity: item.price_pending_quantity, guest_count: guests });
   return (
     <li className="rounded-2xl border border-line bg-card p-4">
@@ -62,7 +62,7 @@ function Slot({ item, guests }: { item: BundleItem; guests: number | null }) {
           <p className="mt-1 text-xs italic text-ink-soft">{item.match_reason}</p>
         </div>
         {item.vendor_id ? (
-          <Link href={`/vendor?id=${item.vendor_id}`} className="shrink-0 text-sm font-semibold text-gold hover:underline">
+          <Link href={`/vendor?id=${item.vendor_id}&event=${encodeURIComponent(eventId)}`} className="shrink-0 text-sm font-semibold text-gold hover:underline">
             See vendor
           </Link>
         ) : null}
@@ -76,6 +76,7 @@ function SuggestInner() {
   const router = useRouter();
   const eventId = useSearchParams().get("event") ?? "";
   const [celebration, setCelebration] = useState<Celebration | null | undefined>(undefined);
+  const [open, setOpen] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [budget, setBudget] = useState<string | null>(null);
   const [vibes, setVibes] = useState<string[]>([]);
@@ -93,8 +94,11 @@ function SuggestInner() {
 
   const load = useCallback(() => {
     if (!user) return Promise.resolve();
-    return Promise.all([listBundles(), listEvents()]).then(
-      ([bundles, events]) => setCelebration(toCelebrations(events, bundles).find((c) => c.event?.event_id === eventId) ?? null),
+    return Promise.all([getEventVendors(eventId), listEvents()]).then(
+      ([vendors, events]) => {
+        setOpen(vendors.open_categories);
+        setCelebration(toCelebrations(events, []).find((c) => c.event?.event_id === eventId) ?? null);
+      },
       () => setCelebration(null),
     );
   }, [user, eventId]);
@@ -116,7 +120,6 @@ function SuggestInner() {
   }
 
   const back = `/event?id=${event.event_id}`;
-  const open = celebration.missing;
   const amount = Number(budget ?? event.budget ?? 0);
   const summary = [prettyDate(celebration.dateIso), celebration.location].filter(Boolean).join(" · ");
 
@@ -164,7 +167,7 @@ function SuggestInner() {
       <div className="mx-auto w-[min(640px,100%-2rem)] py-16 text-center">
         <p className="eyebrow">Suggest vendors</p>
         <h1 className="mt-3 font-serif text-3xl font-bold tracking-[-0.03em] text-ink">Every slot has a vendor</h1>
-        <p className="mt-3 text-ink-soft">Add a category in Edit event to get suggestions for it.</p>
+        <p className="mt-3 text-ink-soft">Add a category on your event to get suggestions for it.</p>
         <LinkButton href={back} className="mt-6">
           Back to {celebration.name}
         </LinkButton>
@@ -250,7 +253,7 @@ function SuggestInner() {
 
         <ul className="mt-4 grid gap-3">
           {items.map((item) => (
-            <Slot key={`${item.category}-${item.vendor_id ?? item.vendor_name}`} item={item} guests={celebration.guestCount} />
+            <Slot key={`${item.category}-${item.vendor_id ?? item.vendor_name}`} item={item} guests={celebration.guestCount} eventId={eventId} />
           ))}
           {unfilled.map((cat) => (
             <li key={cat} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line p-4">

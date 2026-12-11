@@ -22,6 +22,7 @@ function mock(api: ApiMock) {
   api.error("GET", "/vendors/me", 404, "Not a vendor");
   api.get("/conversations/unread-count", { unread_count: 0 });
   api.get("/events", [EVENT]);
+  api.get("/events/event-1/vendors", { event_id: "event-1", vendors: [], open_categories: EVENT.services_needed, category_count: 2, booked_category_count: 0, committed_cents: 0 });
   api.get("/bundles", []);
   api.post("/chatbot/bundles", {
     options: [
@@ -96,6 +97,7 @@ test("an event with every slot filled has nothing to suggest", async ({ page, ap
   api.error("GET", "/vendors/me", 404, "Not a vendor");
   api.get("/conversations/unread-count", { unread_count: 0 });
   api.get("/events", [{ ...EVENT, services_needed: [] }]);
+  api.get("/events/event-1/vendors", { event_id: "event-1", vendors: [], open_categories: [], category_count: 0, booked_category_count: 0, committed_cents: 0 });
   api.get("/bundles", []);
   await page.goto("suggest/?event=event-1");
   await expect(page.getByRole("heading", { name: "Every slot has a vendor" })).toBeVisible();

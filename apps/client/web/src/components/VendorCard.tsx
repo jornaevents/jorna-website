@@ -23,8 +23,10 @@ export function VendorCard({
   saved,
   onToggleSave,
   quantity,
+  eventId,
 }: {
   item: VendorSearchItem;
+  eventId?: string;
   /** The event the search was estimated for — names what the total assumed. */
   quantity?: Quantity;
   /** Whether this package is on the client's shortlist. Omit `onToggleSave`
@@ -37,6 +39,7 @@ export function VendorCard({
   // their own schedule with nothing wrong on this end. Falling back to the
   // monogram on a failed load beats the browser's broken-image icon.
   const [photoFailed, setPhotoFailed] = useState(false);
+  const eventQuery = eventId ? `&event=${encodeURIComponent(eventId)}` : "";
   const name = vendorName(item);
   const price = money(item.service_price);
   const unit = priceUnitLabel(item.service_price_unit);
@@ -76,8 +79,8 @@ export function VendorCard({
       // dead card.
       href={
         item.service_id
-          ? `/service?id=${item.service_id}`
-          : `/vendor?id=${item.vendor_id}`
+          ? `/service?id=${item.service_id}${eventQuery}`
+          : `/vendor?id=${item.vendor_id}${eventQuery}`
       }
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card transition hover:border-gold"
     >

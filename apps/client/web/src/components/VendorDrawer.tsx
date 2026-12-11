@@ -1,130 +1,245 @@
 "use client";
 
-// One vendor in an event (client redesign PR 4): where it is on the way from
-// found to done, what's owed and when, and the ways on — the contract, the
-// plan that manages the booking, and paying. Payments go straight to the
-// vendor (Venmo/Zelle from their contract); this only records "I sent it".
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ApiError } from "@jorna/shared/lib/api";
+import { DateField } from "@jorna/shared/components/DateField";
+import { Button, LinkButton } from "@jorna/shared/components/ui";
 import { Drawer } from "@/components/Drawer";
 import { PaymentSchedule } from "@/components/PaymentSchedule";
-import { getContract, markInstallmentSent } from "@/lib/jorna";
-import { contractInChatPath, paymentRows } from "@/lib/contract";
-import { VENDOR_STEPS, type VendorRow } from "@/lib/eventOverview";
-import { categoryLabel, type Contract, type Installment } from "@/lib/types";
+import { ServiceSwapPanel } from "@/components/ServiceSwapPanel";
+import { cancelBooking, getBundle, getMyBooking, markContractDepositSent, markInstallmentSent, openBookingThread, proposeDetail, removeBookingFromBundle, sendConversationMessage } from "@/lib/jorna";
+import { centsMoney, contractInChatPath, paymentRows, shortDate, utcToday } from "@/lib/contract";
+import { EVENT_STAGES, eventVendorAction, eventVendorCategory, eventVendorPrice } from "@/lib/eventVendors";
+import type { BundleBooking, EventVendor, Installment } from "@/lib/types";
 
-export function VendorDrawer({ row, onClose, onPaid }: { row: VendorRow; onClose: () => void; onPaid: () => void }) {
-  const { booking } = row;
-  const vendor = booking.vendor_name ?? "Vendor";
-  const token = booking.contract_token ?? null;
-  // The contract carries the vendor's payment handles and the freshest
-  // schedule; kept with the token it was read for.
-  const [loaded, setLoaded] = useState<{ token: string; contract: Contract } | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
+  row: EventVendor;
+  onClose: () => void;
+  onChanged: () => void | Promise<void>;
+  onInquire: () => void;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [panel, setPanel] = useState<"date" | "remove" | null>(null);
+  const [date, setDate] = useState("");
+  const [reason, setReason] = useState("");
+  const [swap, setSwap] = useState<{ booking: BundleBooking; eventName: string; bundleId: string } | null>(null);
+  const vendor = row.vendor_name ?? "Vendor";
+  const action = row.next_action;
+  const current = EVENT_STAGES.findIndex(({ key }) => key === row.stage);
+  const contractPath = row.booking_id && row.contract_status ? contractInChatPath(row.booking_id) : null;
+  const chatPath = row.conversation_id ? `/messages?c=${encodeURIComponent(row.conversation_id)}` : null;
+  const pick = row.source === "plan_pick" && row.bundle_id && row.plan_booking_id
+    ? { bundleId: row.bundle_id, bookingId: row.plan_booking_id } : null;
+  const manualBooking = row.stage === "booked" && row.booking_id && row.payment_methods !== null ? row.booking_id : null;
+  const schedule = paymentRows(row);
+  // What the client has already sent, shown before they cancel.
+  const sentCents = (row.payment_schedule ?? [])
+    .filter((item) => item.marked_paid_at || item.confirmed_at)
+    .reduce((sum, item) => sum + item.amount_cents, 0);
+  const legacyDeposit = action?.kind === "pay" && !action.installment_id ? action : null;
 
-  useEffect(() => {
-    if (!token || !booking.signed_at) return;
-    let cancelled = false;
-    getContract(token)
-      .then((contract) => !cancelled && setLoaded({ token, contract }))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [token, booking.signed_at]);
-  const contract = loaded && loaded.token === token ? loaded.contract : null;
-  const rows = paymentRows(contract ?? booking);
-
-  async function mark(installment: Installment) {
-    if (!token) return;
-    setBusyId(installment.id);
+  async function run(key: string, work: () => Promise<void>) {
+    if (busy) return;
+    setBusy(key);
     setError(null);
+    setNotice("");
     try {
-      const next = await markInstallmentSent(token, installment.id);
-      setLoaded({ token, contract: next });
-      onPaid();
+      await work();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't record that payment.");
+      setError(err instanceof ApiError ? err.message : "Couldn't complete that action. Try again.");
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
+  }
+
+  async function mark(installment?: Installment) {
+    if (!row.booking_id) return;
+    const { contract_token: token } = await getMyBooking(row.booking_id);
+    if (!token) throw new Error("Missing contract");
+    if (installment) await markInstallmentSent(token, installment.id);
+    else await markContractDepositSent(token);
+    await onChanged();
+  }
+
+  async function thread() {
+    if (row.conversation_id) return row.conversation_id;
+    if (!row.booking_id) throw new Error("Missing booking");
+    return (await openBookingThread(row.booking_id)).conversation_id;
+  }
+
+  if (swap) {
+    return <ServiceSwapPanel {...swap} onClose={() => setSwap(null)} onSwapped={() => { onClose(); onChanged(); }} />;
   }
 
   return (
     <Drawer label={vendor} onClose={onClose}>
-      <p className="eyebrow">{categoryLabel(booking.service_category ?? "") || "Vendor"}</p>
+      <p className="eyebrow">{eventVendorCategory(row.category)}</p>
       <h2 className="mt-2 font-serif text-2xl font-bold tracking-[-0.02em] text-ink">{vendor}</h2>
       <div className="mt-3 flex items-baseline justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm">
-        <span className="text-ink-soft">{booking.service_name ?? "Event services"}</span>
-        <strong className="font-serif text-ink">{row.detail.split(" · ")[0]}</strong>
+        <span className="text-ink-soft">{row.service_name ?? "Event services"}</span>
+        <strong className="text-ink">{eventVendorPrice(row)}</strong>
       </div>
 
-      <h3 className="mt-6 text-sm font-bold text-ink">Progress</h3>
-      <ol aria-label="Progress" className="mt-3 grid grid-cols-4 gap-y-3">
-        {VENDOR_STEPS.map((label, i) => (
-          <li
-            key={label}
-            aria-current={i === row.step ? "step" : undefined}
-            className={`grid justify-items-center gap-1 text-center text-[0.65rem] ${i <= row.step ? "text-ink" : "text-ink-faint"}`}
-          >
-            <span
-              className={`grid size-6 place-items-center rounded-full text-[0.7rem] font-bold ${
-                i < row.step ? "bg-green text-white" : i === row.step ? "bg-maroon text-white" : "border border-line"
-              }`}
-            >
-              {i < row.step ? "✓" : i + 1}
-            </span>
+      <ol aria-label="Progress" className="mt-5 grid grid-cols-3 gap-2">
+        {EVENT_STAGES.map(({ label }, index) => (
+          <li key={label} aria-current={index === current ? "step" : undefined}
+            className={`grid justify-items-center gap-1 text-center text-xs ${index <= current ? "text-ink" : "text-ink-faint"}`}>
+            <span className={`grid size-7 place-items-center rounded-full font-bold ${
+              index < current ? "bg-green text-white" : index === current ? "bg-maroon text-white" : "border border-line"
+            }`} aria-hidden="true">{index < current ? "✓" : index + 1}</span>
             {label}
           </li>
         ))}
       </ol>
 
-      <h3 className="mt-6 text-sm font-bold text-ink">Payment schedule</h3>
-      {rows.length > 0 ? (
-        <div className="mt-3">
-          <PaymentSchedule rows={rows} vendorName={vendor} busyId={busyId} onMark={mark} />
-          {contract?.vendor_venmo_handle || contract?.vendor_zelle_contact ? (
-            <dl className="mt-3 grid gap-2 text-sm">
-              {contract.vendor_venmo_handle ? (
-                <div className="flex justify-between rounded-xl border border-line bg-card px-4 py-2.5">
-                  <dt className="text-ink-soft">Venmo</dt>
-                  <dd className="font-semibold text-ink">{contract.vendor_venmo_handle}</dd>
-                </div>
+      <section aria-label="Where it stands" className="mt-5 rounded-xl border border-line bg-card p-4">
+        <h3 className="eyebrow">Where it stands</h3>
+        {action ? (
+          <>
+            <p className="mt-2 text-sm font-semibold text-ink">{eventVendorAction(row, action).title}</p>
+            <div className="mt-3">
+              {action.kind === "send_inquiry" ? <Button onClick={onInquire}>Send inquiry</Button> : null}
+              {action.kind === "reply" ? <LinkButton href={`/messages?c=${encodeURIComponent(action.conversation_id)}`}>Reply</LinkButton> : null}
+              {action.kind === "review_contract" || action.kind === "review_changes" ? (
+                <LinkButton href={contractInChatPath(action.booking_id)}>{eventVendorAction(row, action).label}</LinkButton>
               ) : null}
-              {contract.vendor_zelle_contact ? (
-                <div className="flex justify-between rounded-xl border border-line bg-card px-4 py-2.5">
-                  <dt className="text-ink-soft">Zelle</dt>
-                  <dd className="font-semibold text-ink">{contract.vendor_zelle_contact}</dd>
-                </div>
+              {action.kind === "pay" ? (
+                <a href="#vendor-payments" className="text-sm font-semibold text-gold hover:underline">See payment details</a>
               ) : null}
-            </dl>
-          ) : null}
-          <p className="mt-2 text-xs text-ink-faint">Jorna tracks these payments, but your money goes straight to {vendor}.</p>
-        </div>
-      ) : (
-        <p className="mt-3 rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
-          {booking.signed_at ? "Nothing scheduled — see the contract." : "No payments yet. Nothing is owed until a contract is signed."}
-        </p>
-      )}
-      {error ? (
-        <p role="alert" className="mt-3 rounded-lg bg-maroon/10 px-3 py-2 text-sm text-maroon">
-          {error}
-        </p>
-      ) : null}
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-ink-soft">{
+            row.stage === "booked" ? "This vendor is booked for your event."
+              : row.contract_status === "awaiting_vendor" ? "You signed. Your vendor still needs to sign."
+              : row.contract_status === "expired" ? "The offer expired. Ask your vendor to resend it."
+              : row.stage === "negotiation" ? "Waiting on your vendor."
+              : "Your vendor has your inquiry."
+          }</p>
+        )}
+      </section>
 
-      <div className="mt-6 grid gap-2 border-t border-line pt-5 text-sm font-semibold">
-        {token ? (
-          <Link href={contractInChatPath(booking.booking_id)} className="text-gold hover:underline">
-            View contract
-          </Link>
+      {contractPath ? <Link href={contractPath} className="mt-4 inline-block text-sm font-semibold text-gold hover:underline">View contract</Link> : null}
+      <section id="vendor-payments" aria-label="Payment schedule" className="mt-5">
+        <h3 className="text-sm font-bold text-ink">Payment schedule</h3>
+        {schedule.length ? (
+          <div className="mt-2">
+            <PaymentSchedule rows={schedule} vendorName={vendor} busyId={busy} onMark={(item) => void run(item.id, () => mark(item))} />
+          </div>
+        ) : row.payment_schedule?.length ? (
+          <ul className="mt-2 grid gap-2">
+            {row.payment_schedule.map((item) => (
+              <li key={item.id} className="flex justify-between gap-3 rounded-lg bg-panel px-3 py-2 text-sm">
+                <span>{item.label}<span className="block text-xs text-ink-soft">{item.due_on ? shortDate(item.due_on) : "Due when signed"}</span></span>
+                <strong>{centsMoney(item.amount_cents)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : legacyDeposit ? (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel p-3 text-sm">
+            <p>Deposit · {centsMoney(legacyDeposit.amount_cents)}</p>
+            <Button disabled={Boolean(busy)} size="md" onClick={() => void run("deposit", () => mark())}>I sent this</Button>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-ink-soft">{row.signed_at ? "No installments are listed. See the contract for payment terms." : "Payment starts once both sides sign."}</p>
+        )}
+        {row.payment_methods?.venmo || row.payment_methods?.zelle ? (
+          <dl className="mt-3 grid gap-2 text-sm">
+            {row.payment_methods.venmo ? <div className="flex justify-between gap-3"><dt>Venmo</dt><dd className="break-all font-semibold">{row.payment_methods.venmo}</dd></div> : null}
+            {row.payment_methods.zelle ? <div className="flex justify-between gap-3"><dt>Zelle</dt><dd className="break-all font-semibold">{row.payment_methods.zelle}</dd></div> : null}
+          </dl>
         ) : null}
-        <Link href={`/bundle?id=${row.bundleId}`} className="text-gold hover:underline">
-          Manage this booking in your plan
-        </Link>
+      </section>
+
+      <div className="mt-6 grid gap-2 border-t border-line pt-4 text-left text-sm font-semibold">
+        {chatPath ? <Link href={chatPath} className="text-gold hover:underline">Open chat</Link> :
+          !pick && row.booking_id ? (
+            <button type="button" disabled={Boolean(busy)} className="text-left text-gold hover:underline"
+              onClick={() => void run("chat", async () => router.push(`/messages?c=${encodeURIComponent(await thread())}`))}>Open chat</button>
+          ) : null}
+        {!pick && (chatPath || row.booking_id) ? (
+          <button type="button" className="text-left text-gold hover:underline" onClick={() => setPanel(panel === "date" ? null : "date")}>Request a date change</button>
+        ) : null}
+        {pick ? (
+          <button type="button" disabled={Boolean(busy)} className="text-left text-gold hover:underline" onClick={() => void run("swap", async () => {
+            const bundle = await getBundle(pick.bundleId);
+            const booking = bundle.bookings?.find((item) => item.booking_id === pick.bookingId);
+            if (!booking) throw new Error("Missing booking");
+            setSwap({ booking, bundleId: pick.bundleId, eventName: bundle.event_name || bundle.name });
+          })}>Swap package</button>
+        ) : null}
+        {pick || manualBooking ? (
+          <button type="button" className="text-left text-maroon hover:underline dark:text-gold" onClick={() => setPanel(panel === "remove" ? null : "remove")}>
+            {pick ? "Remove from event" : "Cancel booking"}
+          </button>
+        ) : null}
       </div>
+
+      {panel === "date" ? (
+        <form className="mt-3 grid gap-2 rounded-xl bg-panel p-3" onSubmit={(event) => {
+          event.preventDefault();
+          if (!date) return;
+          void run("date", async () => {
+            await proposeDetail(await thread(), "date", date);
+            setPanel(null);
+            setNotice("Date-change request sent in chat.");
+            setDate("");
+            onChanged();
+          });
+        }}>
+          <DateField label="Proposed date" min={utcToday()} value={date} onChange={setDate} />
+          <p className="text-xs text-ink-soft">Your vendor can answer the proposal in chat. An existing booking keeps its date until the agreement is updated.</p>
+          <Button type="submit" disabled={!date || Boolean(busy)} size="md">Send date-change request</Button>
+        </form>
+      ) : null}
+      {panel === "remove" && pick ? (
+        <div className="mt-3 grid gap-2 rounded-xl bg-panel p-3 text-sm">
+          <p>Remove this package from the event?</p>
+          <Button size="md" disabled={Boolean(busy)} onClick={() => void run("remove", async () => {
+            await removeBookingFromBundle(pick.bundleId, pick.bookingId);
+            onClose();
+            onChanged();
+          })}>Confirm removal</Button>
+        </div>
+      ) : null}
+      {panel === "remove" && !pick && manualBooking ? (
+        <form className="mt-3 grid gap-2 rounded-xl bg-panel p-3 text-sm" onSubmit={(event) => {
+          event.preventDefault();
+          const why = reason.trim();
+          if (!why) return;
+          void run("remove", async () => {
+            // The vendor hears why in your chat before the booking is cancelled.
+            await sendConversationMessage(await thread(), `I'm cancelling this booking. Reason: ${why}`);
+            await cancelBooking(manualBooking);
+            onClose();
+            onChanged();
+          });
+        }}>
+          <p className="font-semibold text-ink">Cancel your booking with {vendor}?</p>
+          <p className="text-ink-soft">
+            Your signed contract&apos;s cancellation terms still apply
+            {contractPath ? <> — <Link href={contractPath} className="font-semibold text-gold hover:underline">read them</Link></> : null}.
+            {sentCents > 0 ? <> You&apos;ve marked {centsMoney(sentCents)} as sent; any refund is settled with your vendor.</> : <> Any direct payments are settled with your vendor.</>}
+          </p>
+          <p className="text-ink-soft">
+            Consider agreeing it with them first
+            {chatPath ? <> in <Link href={chatPath} className="font-semibold text-gold hover:underline">your chat</Link></> : " in your chat"}.
+          </p>
+          <label className="grid gap-1">
+            <span className="text-xs font-semibold text-ink-soft">Reason (sent to your vendor)</span>
+            <textarea required rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)}
+              className="rounded-lg border border-line bg-card px-3 py-2 text-sm" />
+          </label>
+          <Button type="submit" size="md" disabled={!reason.trim() || Boolean(busy)}>Confirm cancellation</Button>
+        </form>
+      ) : null}
+      {notice ? <p role="status" className="mt-3 text-sm text-green">{notice}</p> : null}
+      {error ? <p role="alert" className="mt-3 text-sm text-maroon dark:text-gold">{error}</p> : null}
     </Drawer>
   );
 }

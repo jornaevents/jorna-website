@@ -15,6 +15,7 @@ export function InquiryButton({
   size,
   label = "Get quote",
   prefill,
+  eventId,
   className,
 }: {
   vendorId: string;
@@ -24,6 +25,7 @@ export function InquiryButton({
   label?: string;
   /** Opened from a package's page: that package comes picked. */
   prefill?: InquiryPrefill;
+  eventId?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +35,7 @@ export function InquiryButton({
         {label}
       </Button>
       {open ? (
-        <InquirySheet vendorId={vendorId} vendorName={vendorName} prefill={prefill} onClose={() => setOpen(false)} />
+        <InquirySheet vendorId={vendorId} vendorName={vendorName} prefill={prefill} eventId={eventId} onClose={() => setOpen(false)} />
       ) : null}
     </>
   );

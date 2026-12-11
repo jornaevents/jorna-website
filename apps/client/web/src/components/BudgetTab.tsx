@@ -6,9 +6,8 @@
 // and not signed is named underneath and counted once it is. A payment opens
 // its vendor, where it's paid and marked sent.
 
-import { centsMoney, shortDate } from "@/lib/contract";
-import { overviewTotals, paymentsByMonth, pendingContracts, signedCents, type VendorRow } from "@/lib/eventOverview";
-import type { Celebration } from "@/lib/myEvents";
+import { centsMoney, paymentRows, shortDate } from "@/lib/contract";
+import type { EventItem, EventVendor } from "@/lib/types";
 import { Badge, type Tone } from "@/components/kit";
 
 const STATE: Record<string, { text: string; tone: Tone }> = {
@@ -25,19 +24,29 @@ function monthName(key: string): string {
   return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
-export function BudgetTab({ celebration, rows, onOpen }: { celebration: Celebration; rows: VendorRow[]; onOpen: (bookingId: string) => void }) {
-  const totals = overviewTotals(rows);
-  const signed = signedCents(rows);
-  const months = paymentsByMonth(rows);
-  const pending = pendingContracts(rows);
-  const budgetCents = celebration.budget != null ? Math.round(celebration.budget * 100) : null;
+export function BudgetTab({ event, rows, onOpen }: { event: EventItem; rows: EventVendor[]; onOpen: (rowId: string) => void }) {
+  const signed = rows.reduce((sum, row) => sum + (row.signed_at ? row.price.amount_cents ?? 0 : 0), 0);
+  const payments = rows.flatMap((row) => paymentRows(row).map((payment) => ({ ...payment, vendor: row })));
+  const months = new Map<string, typeof payments>();
+  payments.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  for (const payment of payments) {
+    const month = payment.due?.slice(0, 7) ?? "";
+    const group = months.get(month);
+    if (group) group.push(payment);
+    else months.set(month, [payment]);
+  }
+  const paid = payments.reduce((sum, payment) => sum + (payment.state === "received" ? payment.installment.amount_cents : 0), 0);
+  const owed = payments.reduce((sum, payment) => sum + (payment.state === "received" || payment.state === "sent" ? 0 : payment.installment.amount_cents), 0);
+  const pending = rows.filter((row) => row.stage === "negotiation" && ["sent", "viewed", "awaiting_vendor"].includes(row.contract_status ?? ""));
+  const pendingCents = pending.reduce((sum, row) => sum + (row.price.amount_cents ?? 0), 0);
+  const budgetCents = event.budget == null ? null : Math.round(event.budget * 100);
   const over = budgetCents != null && signed > budgetCents;
 
   const figures: [string, string][] = [
     ["Event budget", budgetCents != null ? centsMoney(budgetCents) : "Not set"],
     ["Signed contracts", centsMoney(signed)],
-    ["Paid", centsMoney(totals.paidCents)],
-    ["Still to pay", centsMoney(totals.owedCents)],
+    ["Paid", centsMoney(paid)],
+    ["Still to pay", centsMoney(owed)],
   ];
 
   return (
@@ -59,38 +68,38 @@ export function BudgetTab({ celebration, rows, onOpen }: { celebration: Celebrat
           Signed contracts are {centsMoney(signed - budgetCents!)} over your budget.
         </p>
       ) : null}
-      {pending.vendors.length > 0 ? (
+      {pending.length > 0 ? (
         <p className="mt-3 text-sm text-ink-soft">
-          Pending contracts: {centsMoney(pending.cents)} from {pending.vendors.join(" and ")} — not counted until signed.
+          Pending contracts: {centsMoney(pendingCents)} from {pending.map((row) => row.vendor_name ?? "Vendor").join(" and ")} — not counted until signed.
         </p>
       ) : null}
 
       <section aria-label="Payments" className="mt-6">
         <h3 className="font-serif text-base font-bold text-ink">Payments</h3>
-        {months.length === 0 ? (
+        {months.size === 0 ? (
           <p className="mt-3 rounded-xl border border-line bg-card px-4 py-5 text-center text-sm text-ink-soft">
             No payments yet. They appear here once a contract is signed.
           </p>
         ) : (
-          months.map(({ month, rows: list }) => (
+          [...months].map(([month, list]) => (
             <div key={month || "undated"} className="mt-4">
               <p className="mb-2 text-[0.72rem] font-bold uppercase tracking-[0.1em] text-ink-faint">{monthName(month)}</p>
               <ul className="grid gap-2">
                 {list.map((row) => (
-                  <li key={`${row.bookingId}-${row.label}`}>
+                  <li key={`${row.vendor.id}-${row.installment.id}`}>
                     <button
                       type="button"
-                      onClick={() => onOpen(row.bookingId)}
+                      onClick={() => onOpen(row.vendor.id)}
                       className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-left text-sm hover:border-gold"
                     >
                       <span className="grid min-w-0">
-                        <strong className="truncate text-ink">{row.vendor}</strong>
+                        <strong className="truncate text-ink">{row.vendor.vendor_name ?? "Vendor"}</strong>
                         <span className="text-xs text-ink-soft">
-                          {row.label}
+                          {row.installment.label}
                           {row.due ? ` · ${shortDate(row.due)}` : ""}
                         </span>
                       </span>
-                      <strong className="text-ink">{centsMoney(row.amountCents)}</strong>
+                      <strong className="text-ink">{centsMoney(row.installment.amount_cents)}</strong>
                       <Badge tone={STATE[row.state].tone}>{STATE[row.state].text}</Badge>
                     </button>
                   </li>

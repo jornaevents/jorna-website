@@ -1245,6 +1245,46 @@ export interface EventItem {
   vibe_picks?: string[] | null;
 }
 
+export type EventVendorStage = "inquiry" | "negotiation" | "booked";
+
+export type EventVendorAction =
+  | { kind: "send_inquiry"; booking_id: string }
+  | { kind: "reply"; conversation_id: string; received_at: string | null }
+  | { kind: "review_contract" | "review_changes"; booking_id: string; due_at: string | null }
+  | { kind: "pay"; booking_id: string; installment_id: string | null; amount_cents: number; due_on: string };
+
+export interface EventVendor {
+  id: string;
+  vendor_id: string;
+  vendor_name: string | null;
+  category: string;
+  service_id: string | null;
+  service_name: string | null;
+  stage: EventVendorStage;
+  source: "plan_pick" | "lead" | "booking";
+  price: { amount_cents: number | null; rate_cents: number | null; unit: string | null };
+  currency: string;
+  booking_id: string | null;
+  lead_id: string | null;
+  conversation_id: string | null;
+  plan_booking_id: string | null;
+  bundle_id: string | null;
+  contract_status: BundleBooking["contract_status"];
+  signed_at: string | null;
+  payment_schedule: Installment[] | null;
+  payment_methods: { venmo: string | null; zelle: string | null } | null;
+  next_action: EventVendorAction | null;
+}
+
+export interface EventVendors {
+  event_id: string;
+  vendors: EventVendor[];
+  open_categories: string[];
+  category_count: number;
+  booked_category_count: number;
+  committed_cents: number;
+}
+
 export interface EventCreateInput {
   name: string;
   date_iso: string;

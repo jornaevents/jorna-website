@@ -18,7 +18,15 @@ test.describe("marketplace search", () => {
 
     await page.goto("marketplace/");
 
-    await expect(page.getByText(/No vendors match those filters yet/i)).toBeVisible();
+    await expect(page.getByRole("main").getByText(/No vendors match those filters yet/i)).toBeVisible();
+  });
+
+  test("a vendor result retains the event when browsing for an open category", async ({ page, api }) => {
+    api.get("/vendors/search", mockVendorSearchResponse([mockVendorSearchItem({ service_id: "photo-package" })]));
+    await page.goto("marketplace/?service=photography&event=event-1");
+
+    const result = page.getByRole("link", { name: /Full Day Wedding Photography/ });
+    await expect(result).toHaveAttribute("href", /service\/?\?id=photo-package&event=event-1$/);
   });
 
   test("filters the already-loaded results client-side as you type", async ({ page, api }) => {

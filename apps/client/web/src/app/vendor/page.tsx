@@ -72,7 +72,7 @@ function StatTile({ value, label }: { value: React.ReactNode; label: string }) {
   );
 }
 
-function ServiceRow({ service, vendorName }: { service: ServiceItem; vendorName: string }) {
+function ServiceRow({ service, vendorName, eventId }: { service: ServiceItem; vendorName: string; eventId?: string }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const unit = priceUnitLabel(service.price_unit);
   const first = usableMedia(service.media)[0];
@@ -87,7 +87,7 @@ function ServiceRow({ service, vendorName }: { service: ServiceItem; vendorName:
     // opens its own form rather than being swallowed by the card's.
     <Card className="group relative overflow-hidden transition hover:border-gold/40">
       <Link
-        href={`/service?id=${service.service_id}`}
+        href={`/service?id=${service.service_id}${eventId ? `&event=${encodeURIComponent(eventId)}` : ""}`}
         className="absolute inset-0 z-0"
         aria-label={service.name}
       />
@@ -159,6 +159,7 @@ function ServiceRow({ service, vendorName }: { service: ServiceItem; vendorName:
               variant="primary"
               label="Send an inquiry"
               prefill={{ serviceId: service.service_id }}
+              eventId={eventId}
               className="relative z-10 ml-auto"
             />
           </div>
@@ -171,6 +172,7 @@ function ServiceRow({ service, vendorName }: { service: ServiceItem; vendorName:
 function VendorInner() {
   const params = useSearchParams();
   const vendorId = params.get("id");
+  const eventId = params.get("event") ?? undefined;
   const { user } = useAuth();
 
   // What was loaded, and for which vendor: a different ?id= reads as
@@ -347,7 +349,7 @@ function VendorInner() {
         ) : (
           <div className="mt-4 grid gap-3">
             {services.map((s) => (
-              <ServiceRow key={s.service_id} service={s} vendorName={name || "this vendor"} />
+              <ServiceRow key={s.service_id} service={s} vendorName={name || "this vendor"} eventId={eventId} />
             ))}
           </div>
         )}
@@ -396,7 +398,7 @@ function VendorInner() {
               Share your plans with this vendor to ask about availability and pricing.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" label="Get a quote" />
+              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" label="Get a quote" eventId={eventId} />
               {/* A message thread needs an account; signed out, the inquiry is the way in. */}
               {user ? <AskVendor vendorId={vendor.vendor_id} /> : null}
             </div>

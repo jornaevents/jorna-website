@@ -38,6 +38,7 @@ type Draft = {
   city?: string;
   venue?: Address;
   serviceId?: string;
+  eventId?: string | null;
   guests: string;
   note: string;
   timeStart?: string;
@@ -136,21 +137,21 @@ export function InquiryForm({
   const { user, logout } = useAuth();
   const router = useRouter();
   const id = useId();
-  const [draft] = useState<Draft | null>(
-    () =>
-      loadDraft(vendorId) ??
-      (prefill
-        ? {
-            vendorId,
-            date: prefill.date ?? "",
-            eventType: prefill.eventType ?? "",
-            where: "city",
-            city: prefill.city && cityAndState(prefill.city) ? prefill.city : "",
-            guests: prefill.guests != null ? String(prefill.guests) : "",
-            note: "",
-          }
-        : null),
-  );
+  const [draft] = useState<Draft | null>(() => {
+    const saved = loadDraft(vendorId);
+    if (saved && (!eventId || saved.eventId === eventId)) return saved;
+    return prefill
+      ? {
+          vendorId,
+          date: prefill.date ?? "",
+          eventType: prefill.eventType ?? "",
+          where: "city",
+          city: prefill.city && cityAndState(prefill.city) ? prefill.city : "",
+          guests: prefill.guests != null ? String(prefill.guests) : "",
+          note: "",
+        }
+      : null;
+  });
   const [date, setDate] = useState(agreed?.date ?? draft?.date ?? "");
   const [eventType, setEventType] = useState(draft?.eventType ?? "");
   const [where, setWhere] = useState<Where>(draft?.where ?? "city");
@@ -172,9 +173,12 @@ export function InquiryForm({
   // The client's own events, to start the form from one (Contract Builder
   // from Chat, A6): a date, place, guest count and type they've already given.
   const [events, setEvents] = useState<EventItem[] | null>(null);
+  const [eventListFailed, setEventListFailed] = useState(false);
   // Which event it's for: it picks the thread the inquiry goes to (backend
   // DECISIONS #61). Untouched, it's the chat's event, or their only one.
-  const [pickedEvent, setPickedEvent] = useState<string | null>(null);
+  const [pickedEvent, setPickedEvent] = useState<string | null>(
+    eventId === undefined && draft?.eventId !== undefined ? (draft.eventId ?? "") : null,
+  );
   const [note, setNote] = useState(draft?.note ?? "");
   // Hidden from people; a bot fills it in and the server quietly drops it.
   const [website, setWebsite] = useState("");
@@ -187,14 +191,26 @@ export function InquiryForm({
     if (!user) return;
     let cancelled = false;
     listEvents()
-      .then((list) => !cancelled && setEvents(list))
-      .catch(() => {
-        /* the form works the same without them */
-      });
+      .then((list) => {
+        if (cancelled) return;
+        setEvents(list);
+        setEventListFailed(false);
+        const upcoming = list.filter((event) => !event.date_iso || event.date_iso >= todayIso());
+        const preferred = eventId !== undefined ? eventId : draft?.eventId !== undefined
+          ? draft.eventId : upcoming.length === 1 ? upcoming[0].event_id : null;
+        const initial = list.find((event) => event.event_id === preferred);
+        if (!initial) return;
+        const { date_iso: eventDate, event_type: type, guest_count: count, location } = initial;
+        if (eventDate && eventDate >= todayIso()) setDate((value) => value || eventDate);
+        if (type) setEventType((value) => value || type);
+        if (count) setGuests((value) => value || String(count));
+        if (location && cityAndState(location)) setCity((value) => value || location);
+      })
+      .catch(() => !cancelled && setEventListFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, eventId, draft?.eventId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -224,12 +240,10 @@ export function InquiryForm({
   // Priced per guest, so the vendor can't quote without a count.
   const needsGuests = packageOptions.find((p) => p.id === chosen)?.perGuest ?? false;
 
-  const back = `/inquire?vendor=${encodeURIComponent(vendorId)}`;
-
   // Only events still ahead; a past one isn't what they're asking about —
   // unless it's the one this chat is already about.
   const upcoming = (events ?? []).filter(
-    (ev) => !ev.date_iso || ev.date_iso >= todayIso() || ev.event_id === eventId,
+    (ev) => !ev.date_iso || ev.date_iso >= todayIso() || ev.event_id === eventId || ev.event_id === draft?.eventId,
   );
   const eventChoice =
     pickedEvent ??
@@ -238,6 +252,9 @@ export function InquiryForm({
       : upcoming.length === 1
         ? upcoming[0].event_id
         : "");
+
+  const returnEvent = pickedEvent ?? eventId;
+  const back = `/inquire?vendor=${encodeURIComponent(vendorId)}${returnEvent ? `&event=${encodeURIComponent(returnEvent)}` : ""}`;
 
   /** Start from one of their events: fills what it knows, over what's typed. */
   function fromEvent(pick: string) {
@@ -254,7 +271,7 @@ export function InquiryForm({
 
   /** Keep what they typed and go do what sending needs first. */
   function leaveFor(path: string) {
-    saveDraft({ vendorId, date, eventType, where, city, venue, serviceId: chosen, guests, note, timeStart, timeEnd });
+    saveDraft({ vendorId, date, eventType, where, city, venue, serviceId: chosen, eventId: user || eventId !== undefined ? eventChoice || null : draft?.eventId, guests, note, timeStart, timeEnd });
     router.push(path);
   }
 
@@ -400,24 +417,29 @@ export function InquiryForm({
             </label>
           )}
         </div>
-        {upcoming.length > 0 ? (
+        {user ? (
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-sm font-medium text-ink-soft">Which event is this for?</span>
             <select
               className="w-full rounded-xl border border-card-edge bg-ground-2 px-3 py-2.5 text-ink outline-none focus:border-gold"
               value={eventChoice}
+              disabled={!events && !eventListFailed}
               onChange={(e) => {
                 setPickedEvent(e.target.value);
                 fromEvent(e.target.value);
               }}
             >
-              <option value="">Not for an event yet</option>
+              <option value="">{!events && !eventListFailed ? "Loading your events…" : "Not for an event yet"}</option>
+              {eventChoice && !upcoming.some((event) => event.event_id === eventChoice) ? (
+                <option value={eventChoice}>Selected event</option>
+              ) : null}
               {upcoming.map((ev) => (
                 <option key={ev.event_id} value={ev.event_id}>
                   {ev.name}
                 </option>
               ))}
             </select>
+            {eventListFailed ? <span className="mt-1 block text-xs text-ink-soft">Couldn&apos;t load your events. Refresh to choose a different event.</span> : null}
           </label>
         ) : null}
         <div>
@@ -547,7 +569,7 @@ export function InquiryForm({
 
       {user ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={busy || noPackages}>
+          <Button type="submit" disabled={busy || noPackages || (!events && !eventListFailed)}>
             {busy ? "Sending…" : "Send inquiry"}
           </Button>
           <p className="text-xs text-ink-faint">They&apos;ll reply in your messages on Jorna.</p>

@@ -14,6 +14,7 @@ import type {
   EventCreateInput,
   EventFunction,
   EventItem,
+  EventVendors,
   GroupMessage,
   Guest,
   GuestList,
@@ -893,12 +894,15 @@ export function setBookingStatus(
 
 // ── Events ───────────────────────────────────────────────────────────
 //
-// There's no GET /events/{id}; the list is the source of detail. A booking has
-// no event_id of its own either — it reaches its event through its bundle — so
-// an event's bookings are assembled by matching bundles on event_id.
+// The list provides event details. The vendors endpoint includes direct
+// inquiries and bookings as well as plan picks.
 
 export function listEvents(): Promise<EventItem[]> {
   return apiFetch<EventItem[]>("/events");
+}
+
+export function getEventVendors(eventId: string): Promise<EventVendors> {
+  return apiFetch<EventVendors>(`/events/${encodeURIComponent(eventId)}/vendors`);
 }
 
 export function createEvent(input: EventCreateInput): Promise<EventItem> {
@@ -1016,6 +1020,10 @@ export function markInstallmentSent(contractToken: string, installmentId: string
     `/guest-bookings/${encodeURIComponent(contractToken)}/payments/${encodeURIComponent(installmentId)}/mark-paid`,
     { method: "POST" },
   );
+}
+
+export function markContractDepositSent(contractToken: string): Promise<unknown> {
+  return apiFetch(`/guest-bookings/${encodeURIComponent(contractToken)}/mark-deposit-paid`, { method: "POST" });
 }
 
 /**
