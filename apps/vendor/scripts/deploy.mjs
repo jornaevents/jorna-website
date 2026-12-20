@@ -38,8 +38,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  *  (2026-10-29) — a deploy missing either isn't a good deploy. */
 function routeUrls() {
   // "/help/" is still linked from the App Store listing and the apps' footers.
-  // Add "/privacy/", "/terms/" and "/support/" when those move out of drafts/.
-  const urls = new Set(["/", "/help/", "/app/", "/client/"]);
+  // The legal pages are linked from the sign-up terms box and every footer.
+  const urls = new Set(["/", "/help/", "/privacy/", "/terms/", "/support/", "/app/", "/client/"]);
   for (const base of ["app", "client"]) {
     const dir0 = join(root, "public", base);
     const walk = (dir) => {
