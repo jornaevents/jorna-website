@@ -129,7 +129,13 @@ function Welcome() {
 
       <footer className="l-intro-fade border-t border-(--l-line)">
         <div className={`${wrap} flex min-h-[65px] flex-col justify-center gap-2 py-4 sm:flex-row sm:items-center sm:justify-between`}>
-          <p className="text-[11px] text-(--l-ink-soft)">© {new Date().getFullYear()} Jorna. Made for moments that matter.</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-(--l-ink-soft)">
+            <p>© {new Date().getFullYear()} Jorna. Made for moments that matter.</p>
+            {/* Plain anchors: these static pages sit outside the app's "/app" basePath. */}
+            <a href="/terms/" className="transition hover:text-(--l-ink)">Terms</a>
+            <a href="/privacy/" className="transition hover:text-(--l-ink)">Privacy</a>
+            <a href="/support/" className="transition hover:text-(--l-ink)">Support</a>
+          </div>
           <p className="text-[10px] uppercase text-(--l-gold)">Rooted in tradition. Made for you.</p>
         </div>
       </footer>

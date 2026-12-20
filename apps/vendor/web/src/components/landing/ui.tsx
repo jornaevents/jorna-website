@@ -21,6 +21,9 @@ export function LandingShell({ children }: { children: ReactNode }) {
 /** Inner width: the design's 1440 frame with 80px sides, narrowing on phones. */
 export const wrap = "mx-auto w-full max-w-[1440px] px-(--l-pad)";
 
+/** Static pages served beside the app, outside its "/app" basePath. */
+const STATIC_PAGES = ["/help", "/terms", "/privacy", "/support"];
+
 /**
  * A link that can leave the app. next/link prefixes the "/app" basePath onto
  * every path, which is right for pages in this app and wrong for /help/ (a
@@ -33,7 +36,7 @@ export function SmartLink({
   children,
   ...rest
 }: { href: string; className?: string; children: ReactNode; onClick?: React.MouseEventHandler<HTMLAnchorElement> } & React.AriaAttributes) {
-  if (href.startsWith("http") || href.startsWith("/help") || href.startsWith("mailto:")) {
+  if (href.startsWith("http") || STATIC_PAGES.some((p) => href.startsWith(p)) || href.startsWith("mailto:")) {
     return (
       <a href={href} className={className} {...rest}>
         {children}
@@ -345,7 +348,18 @@ export function LandingFooter({
           </div>
         </div>
         <div className="flex flex-col gap-3 border-t-[0.5px] border-(--l-maroon-line) pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[11px] text-(--l-blush)">© {new Date().getFullYear()} Jorna. Made for moments that matter.</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-(--l-blush)">
+            <p>© {new Date().getFullYear()} Jorna. Made for moments that matter.</p>
+            {[
+              { label: "Terms", href: "/terms/" },
+              { label: "Privacy", href: "/privacy/" },
+              { label: "Support", href: "/support/" },
+            ].map((link) => (
+              <SmartLink key={link.href} href={link.href} className="transition hover:text-(--l-ground)">
+                {link.label}
+              </SmartLink>
+            ))}
+          </div>
           <p className="l-serif text-[22px] italic text-(--l-gold-pale)">Let the celebrating begin.</p>
         </div>
       </div>
