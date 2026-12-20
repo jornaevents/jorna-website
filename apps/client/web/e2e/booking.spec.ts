@@ -538,4 +538,21 @@ test.describe("bundle detail (/bundle)", () => {
     const patchCalls = api.requestsTo("PATCH", "/bookings/booking-1");
     expect(patchCalls.at(-1)?.body).toMatchObject({ performer_count: 6 });
   });
+
+  // An older plan that was never sent has no "Send to vendors": that asked every
+  // vendor at once with no inquiry. It points to the event instead.
+  test("an unsent older plan sends you to the event instead of sending itself", async ({ page, api }) => {
+    await loginAs(page, api);
+    api.get("/bundles/:id", mockBundleDetail({ bookings: [mockBundleBooking({ status: "pending" })] }));
+    api.get("/bundles", []);
+    api.get("/events", [{ event_id: "event-1", user_id: "user-1", name: "Priya's Wedding", date_iso: "2099-05-22" }]);
+    api.get("/conversations", []);
+    api.get("/payments/card", null);
+
+    await page.goto("bundle/?id=bundle-1");
+    await expect(page.getByRole("heading", { name: "Not sent yet" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send to vendors" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open your event" })).toHaveAttribute("href", /event\/?\?id=event-1$/);
+    expect(api.requestsTo("POST", "/bundles/bundle-1/select")).toHaveLength(0);
+  });
 });

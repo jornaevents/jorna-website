@@ -398,7 +398,7 @@ function VendorInner() {
               Share your plans with this vendor to ask about availability and pricing.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" label="Get a quote" eventId={eventId} />
+              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" eventId={eventId} />
               {/* A message thread needs an account; signed out, the inquiry is the way in. */}
               {user ? <AskVendor vendorId={vendor.vendor_id} /> : null}
             </div>

@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { ApiError } from "@jorna/shared/lib/api";
-import { createBooking, listServices, removeBookingFromBundle } from "@/lib/jorna";
+import { listServices, removeBookingFromBundle } from "@/lib/jorna";
 import {
   categoryLabel,
-  priceUnitKind,
   priceUnitLabel,
   type BundleBooking,
   type ServiceItem,
 } from "@/lib/types";
+import { InquirySheet } from "@/components/InquiryButton";
 import { Button, Card } from "@jorna/shared/components/ui";
 import { useOverlay } from "@jorna/shared/components/useOverlay";
 import { SkeletonBody, SkeletonRows } from "@/components/Skeletons";
@@ -19,30 +19,37 @@ function money(n: number) {
 }
 
 /**
- * Swap one booked service for another in the same slot.
+ * Swap one package in a plan for another in the same slot.
  *
- * There's no swap endpoint — a swap is "book the replacement into the same slot
- * (date, time, location, quantity, bundle), then remove the original". The
- * quantity has to come along or the replacement can't be priced.
+ * Every booking starts from an inquiry (backend DECISIONS #54), so picking a
+ * replacement doesn't book it: it opens the inquiry form for that package's
+ * vendor, with the package picked and the slot's date, place and guest count
+ * filled in. The old package comes out of the plan only once that inquiry has
+ * gone, so closing the form leaves the plan as it was.
  */
 export function ServiceSwapPanel({
   booking,
   bundleId,
+  eventId,
   eventName,
   onClose,
   onSwapped,
 }: {
   booking: BundleBooking;
   bundleId: string;
+  /** The event the inquiry is about, so it lands in that event. */
+  eventId?: string | null;
   eventName: string;
   onClose: () => void;
-  onSwapped: () => void;
+  onSwapped: (removedOld: boolean) => void;
 }) {
+  const [picked, setPicked] = useState<ServiceItem | null>(null);
+  // Set once the inquiry has gone: whether the old package came out with it.
+  const [sent, setSent] = useState<{ removed: boolean } | null>(null);
   const [candidates, setCandidates] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const panelRef = useOverlay<HTMLDivElement>(true, onClose);
+  const panelRef = useOverlay<HTMLDivElement>(!picked, onClose);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,44 +81,42 @@ export function ServiceSwapPanel({
     };
   }, [booking]);
 
-  async function swapTo(service: ServiceItem) {
-    setBusyId(service.service_id);
-    setError(null);
-    try {
-      const res = await createBooking({
-        service_id: service.service_id,
-        event_name: eventName,
-        date_iso: booking.date_iso ?? "",
-        date_end: booking.date_end ?? null,
-        time_start: booking.time_start ?? "",
-        time_end: booking.time_end ?? "",
-        location: booking.location ?? "",
-        // Carry the quantity across, or a rate-priced replacement can't be paid.
-        guest_count: booking.guest_count ?? null,
-        performer_count: booking.performer_count ?? null,
-        venue_latitude: service.venue_latitude ?? null,
-        venue_longitude: service.venue_longitude ?? null,
-        bundle_id: bundleId,
-      });
-
-      // The create endpoint is idempotent: asking for a slot that already
-      // exists returns that same booking. If that happened, removing the
-      // "old" booking would delete the very one we just got back.
-      if (res.booking_id === booking.booking_id) {
-        setError("That's already the package booked for this slot.");
-        setBusyId(null);
-        return;
+  // The inquiry is out. The form stays open on its "sent" note; closing it
+  // then closes the swap too. A signed contract stays as the record of what was
+  // agreed, under "Not going ahead": the server refuses to delete one,
+  // including one only the client has signed so far (backend DECISIONS #34).
+  async function inquirySent() {
+    let removed = false;
+    if (!booking.signed_at && !booking.client_signed_at) {
+      try {
+        await removeBookingFromBundle(bundleId, booking.booking_id);
+        removed = true;
+      } catch {
+        // The inquiry went; the old package staying put is the lesser problem,
+        // and the plan still offers Remove on it.
       }
-
-      // A signed contract stays as the record of what was agreed, under "Not
-      // going ahead" — the server refuses to delete one, including one only
-      // the client has signed so far (backend DECISIONS #34).
-      if (!booking.signed_at && !booking.client_signed_at) await removeBookingFromBundle(bundleId, booking.booking_id);
-      onSwapped();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't swap the package.");
-      setBusyId(null);
     }
+    setSent({ removed });
+  }
+
+  if (picked) {
+    return (
+      <InquirySheet
+        vendorId={picked.vendor_id}
+        vendorName={picked.vendor_name || "the vendor"}
+        eventId={eventId}
+        prefill={{
+          date: booking.date_iso,
+          eventType: eventName,
+          city: booking.location,
+          guests: booking.guest_count,
+          serviceId: picked.service_id,
+          packageName: picked.name,
+        }}
+        onSent={() => void inquirySent()}
+        onClose={() => (sent ? onSwapped(sent.removed) : setPicked(null))}
+      />
+    );
   }
 
   const slot = booking.service_subcategory || booking.service_category;
@@ -130,8 +135,8 @@ export function ServiceSwapPanel({
           <div>
             <h2 className="serif text-xl text-ink">Swap this package</h2>
             <p className="mt-0.5 text-xs text-ink-faint">
-              {slot ? categoryLabel(slot) : "Same slot"} · keeps your date, time,
-              and quantity
+              {slot ? categoryLabel(slot) : "Same slot"} · pick one to send its vendor
+              an inquiry. This package leaves your plan once it&apos;s sent.
             </p>
           </div>
           <button
@@ -162,14 +167,6 @@ export function ServiceSwapPanel({
             <div className="grid gap-2">
               {candidates.map((s) => {
                 const unit = priceUnitLabel(s.price_unit);
-                // Warn when the replacement is priced by a quantity this booking
-                // doesn't have — it would land unpayable.
-                const kind = priceUnitKind(s.price_unit);
-                const missingQty =
-                  ((kind === "person" || Boolean(s.require_guest_count)) && !booking.guest_count) ||
-                  ((kind === "performer" || Boolean(s.require_performer_count)) &&
-                    !booking.performer_count) ||
-                  (kind === "day" && !booking.date_end && !booking.date_iso);
                 return (
                   <div
                     key={s.service_id}
@@ -201,11 +198,6 @@ export function ServiceSwapPanel({
                             ? ` · vendor ★ ${s.vendor_rating.toFixed(1)}`
                             : ""}
                       </p>
-                      {missingQty ? (
-                        <p className="mt-1 text-xs text-gold">
-                          Priced {unit} — you&apos;ll need to add that before paying.
-                        </p>
-                      ) : null}
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-sm font-semibold text-ink">{money(s.price)}</p>
@@ -213,10 +205,9 @@ export function ServiceSwapPanel({
                       <Button
                         size="md"
                         className="mt-1"
-                        disabled={busyId !== null}
-                        onClick={() => swapTo(s)}
+                        onClick={() => setPicked(s)}
                       >
-                        {busyId === s.service_id ? "Swapping…" : "Pick"}
+                        Send inquiry
                       </Button>
                     </div>
                   </div>

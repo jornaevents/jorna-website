@@ -14,8 +14,10 @@ import { centsMoney, contractInChatPath, paymentRows, shortDate, utcToday } from
 import { EVENT_STAGES, eventVendorAction, eventVendorCategory, eventVendorPrice } from "@/lib/eventVendors";
 import type { BundleBooking, EventVendor, Installment } from "@/lib/types";
 
-export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
+export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
   row: EventVendor;
+  /** The event this drawer is in, for the inquiry a package swap sends. */
+  eventId: string;
   onClose: () => void;
   onChanged: () => void | Promise<void>;
   onInquire: () => void;
@@ -73,7 +75,7 @@ export function VendorDrawer({ row, onClose, onChanged, onInquire }: {
   }
 
   if (swap) {
-    return <ServiceSwapPanel {...swap} onClose={() => setSwap(null)} onSwapped={() => { onClose(); onChanged(); }} />;
+    return <ServiceSwapPanel {...swap} eventId={eventId} onClose={() => setSwap(null)} onSwapped={() => { onClose(); void onChanged(); }} />;
   }
 
   return (
