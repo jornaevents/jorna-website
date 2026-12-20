@@ -174,7 +174,7 @@ function Workspace({ eventId, tab }: { eventId: string; tab: string }) {
         </div>
       </div>
 
-      {open && !inquiring ? <VendorDrawer key={open.id} row={open} onClose={() => setOpenVendor(null)} onChanged={loadVendors}
+      {open && !inquiring ? <VendorDrawer key={open.id} row={open} eventId={event.event_id} onClose={() => setOpenVendor(null)} onChanged={loadVendors}
         onInquire={() => {
           setOpenVendor(null);
           setInquiring({ id: open.vendor_id, name: open.vendor_name ?? "the vendor", serviceId: open.service_id, serviceName: open.service_name });

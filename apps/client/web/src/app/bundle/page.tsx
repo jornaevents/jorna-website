@@ -19,7 +19,6 @@ import {
   markInstallmentSent,
   removeBookingFromBundle,
   renameBundle,
-  selectBundle,
   updateBooking,
   updateEvent,
   CARD_RETURN_KEY,
@@ -1684,31 +1683,6 @@ function BundleInner() {
     }
   }
 
-  async function send() {
-    if (!bundleId || !bundle) return;
-    setBundleBusy(true);
-    setNotice(null);
-    // Sending asks the vendors who haven't answered yet (select_bundle), so
-    // the notice counts those (#164: "your vendors" for one vendor).
-    const asked = bundle.bookings.filter((b) => b.status === "pending").length;
-    try {
-      await selectBundle(bundleId);
-      clearAttentionCache();
-      setNotice({
-        text:
-          asked === 1
-            ? "Sent. Your vendor has been asked — you'll see their answer here."
-            : "Sent. Your vendors have been asked — you'll see their answers here.",
-        ok: true,
-      });
-      await load();
-    } catch (err) {
-      setNotice({ text: err instanceof ApiError ? err.message : "Couldn't send these requests. Try again.", ok: false });
-    } finally {
-      setBundleBusy(false);
-    }
-  }
-
   async function pay(booking: BundleBooking) {
     setBusyId(booking.booking_id);
     setNotice(null);
@@ -2111,58 +2085,25 @@ function BundleInner() {
       </header>
 
       {draft ? (
-        <section
-          className={`mt-6 rounded-2xl border p-5 ${
-            readiness.canSend
-              ? "border-green/40 bg-green/[0.06]"
-              : "border-gold/50 bg-gold/[0.07]"
-          }`}
-        >
+        // An older plan that was never sent. It used to have "Send to vendors",
+        // which asked every vendor at once with no inquiry behind any of them;
+        // every booking now starts from one (backend DECISIONS #54), so each
+        // vendor is asked from the event instead, one inquiry at a time.
+        <section className="mt-6 rounded-2xl border border-gold/50 bg-gold/[0.07] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="serif text-lg text-ink">
-                {readiness.canSend ? "Ready to send" : "Required Info"}
-              </h2>
-              {/* What's missing is named by the fields below, which is where it
-                  gets fixed — so the heading doesn't list it as well. An empty
-                  plan is the exception: nothing below says anything, because
-                  there's nothing to say it about. */}
-              {readiness.canSend ? (
-                <p className="mt-1 max-w-[60ch] text-sm text-ink-soft">
-                  Sending asks each vendor to hold your date. Once it&apos;s out, a
-                  request is theirs to answer — you can still cancel it, but not
-                  change it.
-                </p>
-              ) : bundle.bookings.length === 0 ? (
-                <p className="mt-1 max-w-[60ch] text-sm text-ink-soft">
-                  There&apos;s nothing in this plan yet.
-                </p>
-              ) : null}
+              <h2 className="serif text-lg text-ink">Not sent yet</h2>
+              <p className="mt-1 max-w-[60ch] text-sm text-ink-soft">
+                {bundle.bookings.length === 0
+                  ? "There's nothing in this plan yet."
+                  : "Vendors are asked one at a time now. Send each one an inquiry from your event, with their package already picked."}
+              </p>
             </div>
-          </div>
-
-          {/* The event editor below writes to the event, and a draft from the
-              builder may not have one — so the details live here, on the
-              bookings, where they're always writable. */}
-          <DraftDetails key={venueKey} bundle={bundle} onSaved={load} />
-
-          {needsCard ? (
-            <CardOnFile
-              card={card}
-              busy={addingCard}
-              removing={removingCard}
-              onAdd={addCard}
-              onRemove={removeCard}
-              sent={false}
-            />
-          ) : null}
-
-          {/* Last, after the fields it depends on. It used to sit above them,
-              inviting you to send a plan before filling in what sending needs. */}
-          <div className="mt-4 flex justify-end">
-            <Button disabled={!readiness.canSend || bundleBusy} onClick={send}>
-              {bundleBusy ? "Sending…" : "Send to vendors"}
-            </Button>
+            {event ? (
+              <LinkButton href={`/event?id=${event.event_id}`} size="md">
+                Open your event
+              </LinkButton>
+            ) : null}
           </div>
         </section>
       ) : (
@@ -2325,11 +2266,17 @@ function BundleInner() {
         <ServiceSwapPanel
           booking={swapping}
           bundleId={bundleId!}
+          eventId={event?.event_id ?? null}
           eventName={bundle.event_name || bundle.name || "My Event"}
           onClose={() => setSwapping(null)}
-          onSwapped={async () => {
+          onSwapped={async (removedOld) => {
             setSwapping(null);
-            setNotice({ text: "Package swapped — your date, time, and guest count carried over.", ok: true });
+            setNotice({
+              text: removedOld
+                ? "Inquiry sent. The vendor replies in your messages, and the old package is out of this plan."
+                : "Inquiry sent. The vendor replies in your messages.",
+              ok: true,
+            });
             await load();
           }}
         />

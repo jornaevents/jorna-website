@@ -1,5 +1,5 @@
 import { test, expect, loginAs } from "./support/fixtures";
-import { mockEventVendor } from "./support/mock-data";
+import { mockBundleBooking, mockBundleDetail, mockEventVendor } from "./support/mock-data";
 import type { ApiMock, HandlerArgs } from "./support/api-mock";
 
 // The event workspace (client redesign PR 4): an event's Overview — each
@@ -156,6 +156,64 @@ test("Send inquiry opens the inquiry form filled from the event, then the row po
   await page.getByRole("region", { name: "Your vendors" }).getByRole("button", { name: /Beat Bazaar/ }).click();
   await page.getByRole("dialog", { name: "Beat Bazaar" }).getByRole("link", { name: "Open chat" }).click();
   await expect(page).toHaveURL(/messages\/?\?c=conv-dj$/);
+});
+
+// Swapping a package doesn't book the replacement: it opens the inquiry form
+// for that package's vendor with the package picked, and the old pick leaves
+// the plan only once the inquiry has gone (backend DECISIONS #54).
+test("Swap package sends an inquiry for the new package, then drops the old pick", async ({ page, api }) => {
+  await loginAs(page, api);
+  api.error("GET", "/vendors/me", 404, "Not a vendor");
+  api.get("/conversations/unread-count", { unread_count: 0 });
+  api.get("/events", [{ ...EVENT, event_type: "Wedding" }]);
+  api.get("/events/event-1/vendors", {
+    event_id: "event-1", open_categories: ["photography"], category_count: 3, booked_category_count: 0, committed_cents: 0,
+    vendors: [mockEventVendor({
+      id: "vendor-dj:dj", category: "dj", vendor_id: "vendor-dj", vendor_name: "Beat Bazaar", stage: "inquiry",
+      source: "plan_pick", bundle_id: "bundle-1", plan_booking_id: "bk-dj", service_id: "svc-b", service_name: "Reception set",
+      booking_id: "bk-dj", signed_at: null, contract_status: null, conversation_id: null,
+      next_action: { kind: "send_inquiry", booking_id: "bk-dj" },
+    })],
+  });
+  api.get("/bundles/bundle-1", mockBundleDetail({
+    bookings: [mockBundleBooking({
+      booking_id: "bk-dj", status: "pending", vendor_id: "vendor-dj", vendor_name: "Beat Bazaar",
+      service_name: "Reception set", service_category: "dj", location: "Edison, NJ", date_iso: "2099-05-22",
+    })],
+  }));
+  api.get("/services", {
+    items: [
+      { service_id: "svc-b", name: "Reception set", vendor_id: "vendor-dj", vendor_name: "Beat Bazaar", price: 2500, price_unit: "event" },
+      { service_id: "svc-c", name: "Full night set", vendor_id: "vendor-dj2", vendor_name: "Night Shift DJs", price: 3000, price_unit: "event" },
+    ],
+    total: 2, limit: 50, offset: 0,
+  });
+  api.post("/vendors/vendor-dj2/inquiries", { received: true, vendor_name: "Night Shift DJs", conversation_id: "conv-dj2" });
+  api.delete("/bundles/bundle-1/bookings/bk-dj", mockBundleDetail({ bookings: [] }));
+
+  await page.goto("event/?id=event-1");
+  await page.getByRole("region", { name: "Your turn" }).getByRole("button", { name: "Send inquiry" }).click();
+  await page.getByRole("dialog", { name: "Beat Bazaar" }).getByRole("button", { name: "Swap package" }).click();
+
+  const swap = page.getByRole("dialog", { name: "Swap this package" });
+  await expect(swap.getByText("Full night set")).toBeVisible();
+  // The package already in the slot isn't offered again.
+  await expect(swap.getByText("Reception set")).toHaveCount(0);
+  await swap.getByRole("button", { name: "Send inquiry" }).click();
+
+  const sheet = page.getByRole("dialog", { name: "Send Night Shift DJs an inquiry" });
+  await expect(sheet.getByLabel("Which event is this for?")).toHaveValue("event-1");
+  await expect(sheet.getByLabel("Package")).toHaveValue("svc-c");
+  // Nothing is booked by picking, and closing unsent leaves the plan alone.
+  expect(api.requestsTo("POST", "/bookings")).toHaveLength(0);
+  expect(api.requestsTo("DELETE", "/bundles/bundle-1/bookings/bk-dj")).toHaveLength(0);
+
+  await sheet.getByRole("button", { name: "Send inquiry" }).click();
+  await expect(sheet.getByRole("status")).toContainText("Night Shift DJs will reply in your messages");
+  const [sent] = api.requestsTo("POST", "/vendors/vendor-dj2/inquiries");
+  expect(sent.body).toMatchObject({ service_id: "svc-c", event_id: "event-1" });
+  await expect.poll(() => api.requestsTo("DELETE", "/bundles/bundle-1/bookings/bk-dj").length).toBe(1);
+  expect(api.requestsTo("POST", "/bookings")).toHaveLength(0);
 });
 
 test("a vendor's date-change request goes to that vendor's chat", async ({ page, api }) => {
