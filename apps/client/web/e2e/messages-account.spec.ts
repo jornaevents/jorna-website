@@ -54,6 +54,11 @@ test("Account holds profile, password, notifications and privacy, with sign out 
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   await expect(page.getByLabel("First name")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  // Deleting sits at the bottom of Profile; it still checks what would be
+  // lost, then asks twice.
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByRole("button", { name: "Delete my account permanently" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep my account" }).click();
 
   const sections = page.getByRole("navigation", { name: "Account sections" });
   await sections.getByRole("button", { name: "Password & sign-in" }).click();
@@ -63,9 +68,7 @@ test("Account holds profile, password, notifications and privacy, with sign out 
   await expect(page.getByRole("link", { name: /Blocked people/ })).toHaveAttribute("href", /\/blocked\/?$/);
   // Light only: no dark mode switch without the flag.
   await expect(page.getByText("Dark mode")).toHaveCount(0);
-  // Deleting still checks what would be lost, then asks twice.
-  await page.getByRole("button", { name: "Delete account" }).click();
-  await expect(page.getByRole("button", { name: "Delete my account permanently" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
 });
 
 test("a chat with a booking points to the contract for prices and changes", async ({ page, api }) => {

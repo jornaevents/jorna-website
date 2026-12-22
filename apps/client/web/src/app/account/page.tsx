@@ -225,6 +225,12 @@ export default function AccountPage() {
                   Start selling
                 </a>
               </Card>
+
+              {/* Last on Profile, where people look for it; the other
+                  sections are behind tabs most never open. */}
+              <div className="mt-6">
+                <DeleteAccountSection />
+              </div>
             </>
           ) : null}
 
@@ -300,7 +306,6 @@ export default function AccountPage() {
                   </div>
                 ) : null}
               </Card>
-              <DeleteAccountSection />
             </div>
           ) : null}
         </section>
