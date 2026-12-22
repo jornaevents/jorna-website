@@ -36,6 +36,23 @@ test.describe("vendor settings (/settings)", () => {
     expect(calls[0].body).not.toHaveProperty("contract_hold_days");
   });
 
+  test("taking bookings at the same time saves on switch", async ({ page, api }) => {
+    await loginAs(page, api);
+    const vendor = mockVendorDetail({ payment_method: "manual", venmo_handle: "@old" });
+    api.get("/vendors/me", vendor);
+    api.patch("/vendors/me", { ...vendor, allows_overlapping_bookings: true });
+
+    await page.goto("settings/");
+    const box = page.getByLabel("Take bookings at the same time");
+    await expect(box).not.toBeChecked();
+    await box.check();
+
+    await expect(box).toBeChecked();
+    const calls = api.requestsTo("PATCH", "/vendors/me");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body).toEqual({ allows_overlapping_bookings: true });
+  });
+
   test("profile Save waits for a change", async ({ page, api }) => {
     await loginAs(page, api);
     mockSettings(api);
