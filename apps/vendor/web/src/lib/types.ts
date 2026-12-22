@@ -328,6 +328,8 @@ export interface VendorDetail {
   years_experience?: number | null;
   /** Days a sent contract holds its date; null means the backend's 7. */
   contract_hold_days?: number | null;
+  /** Overlapping bookings allowed: none of theirs block a date (backend 0105). */
+  allows_overlapping_bookings?: boolean;
   /** The schedule they usually offer (backend 0070); null for the old rule. */
   default_payment_plan?: PaymentPlan | null;
   /** Groups clients can't ask to change on a contract (backend 0072). */
@@ -870,6 +872,8 @@ export interface VendorUpdateInput {
   years_experience?: number | null;
   /** Days a sent contract holds its date (1–60); null for the backend's 7. */
   contract_hold_days?: number | null;
+  /** Take bookings that overlap — a venue with several halls (backend #74). */
+  allows_overlapping_bookings?: boolean;
   default_payment_plan?: PaymentPlan | null;
   /** Groups clients can't ask to change on a contract (backend 0072). */
   negotiation_locks?: ("prices" | "event" | "policies" | "clauses")[] | null;

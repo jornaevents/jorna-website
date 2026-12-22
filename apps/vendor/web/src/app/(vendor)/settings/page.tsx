@@ -259,6 +259,54 @@ function PaymentsCard({ vendor, onSaved }: { vendor: VendorDetail; onSaved: (v: 
   );
 }
 
+/** Several events at once — a venue renting more than one hall. Saves on
+ *  change: one switch, nothing to fill in first (backend DECISIONS #74). */
+function OverlapRow({ vendor, onSaved }: { vendor: VendorDetail; onSaved: (v: VendorDetail) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const on = Boolean(vendor.allows_overlapping_bookings);
+
+  async function toggle(next: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await updateMyVendor({ allows_overlapping_bookings: next }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save this setting.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <label className="flex items-start gap-2.5">
+        <input
+          id="allows-overlapping-bookings"
+          type="checkbox"
+          checked={on}
+          disabled={busy}
+          onChange={(e) => toggle(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          <span className="block text-sm font-semibold text-ink">Take bookings at the same time</span>
+          <span className="mt-0.5 block text-sm text-ink-faint">
+            For venues with more than one hall. A booking won&apos;t block its date, so clients can book you for
+            events that overlap. Jorna won&apos;t stop two bookings of the same package, so turn down any you
+            can&apos;t take.
+          </span>
+        </span>
+      </label>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm text-maroon dark:text-gold">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 const noSubscribe = () => () => {};
 
 function ThemePicker() {
@@ -366,6 +414,12 @@ export default function SettingsPage() {
               <SkeletonCard lines={3} />
             </SkeletonBody>
           )}
+
+          {vendor ? (
+            <SettingsCard id="settings-bookings" title="Bookings">
+              <OverlapRow vendor={vendor} onSaved={setVendor} />
+            </SettingsCard>
+          ) : null}
 
           {/* The opt-in draws its own card, and nothing at all while push is
               off — an empty section would read as broken (#101). */}
