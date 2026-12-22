@@ -264,16 +264,21 @@ function PaymentsCard({ vendor, onSaved }: { vendor: VendorDetail; onSaved: (v: 
 function OverlapRow({ vendor, onSaved }: { vendor: VendorDetail; onSaved: (v: VendorDetail) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const on = Boolean(vendor.allows_overlapping_bookings);
+  // Ticks as soon as it's clicked, not when the save returns; a failed save
+  // drops this and the box goes back to what's stored.
+  const [pending, setPending] = useState<boolean | null>(null);
+  const on = pending ?? Boolean(vendor.allows_overlapping_bookings);
 
   async function toggle(next: boolean) {
     setBusy(true);
+    setPending(next);
     setError(null);
     try {
       onSaved(await updateMyVendor({ allows_overlapping_bookings: next }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't save this setting.");
     } finally {
+      setPending(null);
       setBusy(false);
     }
   }
