@@ -107,8 +107,12 @@ export function VendorCard({
           none rather than borrowing the vendor's average. */}
       <div className="flex flex-1 flex-col gap-1 p-4">
         <span className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-gold">{categoryLabel(item.category)}</span>
-        <h3 className="font-serif text-[1.05rem] font-bold leading-snug tracking-[-0.01em] text-ink">{name}</h3>
-        {item.service_name ? <span className="text-sm text-ink-soft">{item.service_name}</span> : null}
+        {/* The package leads: a vendor with eight packages was eight cards
+            all headed "Oasis Palace" (staging walkthrough #10, decision D4). */}
+        <h3 className="font-serif text-[1.05rem] font-bold leading-snug tracking-[-0.01em] text-ink">
+          {item.service_name || name}
+        </h3>
+        {item.service_name && name ? <span className="text-sm text-ink-soft">{name}</span> : null}
         {item.location || distance ? (
           <span className="truncate text-xs text-ink-faint">{[item.location, distance].filter(Boolean).join(" · ")}</span>
         ) : null}

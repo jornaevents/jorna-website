@@ -12,6 +12,10 @@ import type { EventInputs } from "@/lib/eventQuantity";
  * labels over borderless inputs, cells split by hairlines. The hairlines are
  * the grid's own background showing through a 1px gap, so they stay right
  * whether the cells sit in one row (laptop) or two (phone).
+ *
+ * Empty cells say "Add", not a sample number: "200 guests, 2 days, 6 hrs" in
+ * faint type read as an event the client had already entered (staging
+ * walkthrough #12).
  */
 export function EventQuantityBar({
   value,
@@ -50,12 +54,12 @@ export function EventQuantityBar({
           performers ? "sm:grid-cols-4" : "sm:grid-cols-3"
         }`}
       >
-        <Cell label="Guests" unit="guests" min={1} max={5000} step={1} placeholder="200" value={value.guests} onChange={set("guests")} />
-        <Cell label="Days" unit="days" min={1} max={60} step={1} placeholder="2" value={value.days} onChange={set("days")} />
+        <Cell label="Guests" unit="guests" min={1} max={5000} step={1} placeholder="Add" value={value.guests} onChange={set("guests")} />
+        <Cell label="Days" unit="days" min={1} max={60} step={1} placeholder="Add" value={value.days} onChange={set("days")} />
         {/* Three cells on a two-column phone grid: the third takes the row. */}
-        <Cell label="Hours" unit="hrs" wide={!performers} decimal min={0.5} max={24} step={0.5} placeholder="6" value={value.hours} onChange={set("hours")} />
+        <Cell label="Hours" unit="hrs" wide={!performers} decimal min={0.5} max={24} step={0.5} placeholder="Add" value={value.hours} onChange={set("hours")} />
         {performers ? (
-          <Cell label="Performers" unit="people" min={1} max={100} step={1} placeholder="4" value={value.performers} onChange={set("performers")} />
+          <Cell label="Performers" unit="people" min={1} max={100} step={1} placeholder="Add" value={value.performers} onChange={set("performers")} />
         ) : null}
       </div>
     </section>

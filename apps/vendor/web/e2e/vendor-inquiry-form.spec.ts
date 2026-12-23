@@ -51,11 +51,8 @@ test.describe("inquiry form (vendor side)", () => {
     mockLeads(api, []);
 
     await page.goto("leads/");
-    await expect(page.getByText(/Share your inquiry form from New to get your first one/)).toBeVisible();
-    // Its own header button is gone; it's the New menu's first choice here.
-    await expect(page.getByRole("button", { name: "Share your inquiry form" })).toHaveCount(0);
-    await page.getByRole("button", { name: "New", exact: true }).click();
-    await page.getByRole("menuitem", { name: /Share inquiry form/ }).click();
+    await expect(page.getByText(/Share your inquiry form from the button above to get your first one/)).toBeVisible();
+    await page.getByRole("button", { name: "Share inquiry form" }).click();
 
     const drawer = page.getByRole("dialog");
     const link = drawer.getByLabel("Link");

@@ -48,3 +48,27 @@ test("a package page's Send an inquiry opens the form with that package picked",
   await expect(sheet).toBeVisible();
   await expect(sheet.getByLabel("Package")).toHaveValue("svc-1");
 });
+
+// A venue's flat rate is for the space, and a bare "25 years" gets its noun
+// (staging walkthrough #16).
+test("a venue package says what its flat rate is for, and years read as years in business", async ({ page, api }) => {
+  api.get("/services/svc-1", {
+    service_id: "svc-1",
+    vendor_id: "vendor-1",
+    vendor_name: "Oasis Palace",
+    name: "Grand Ballroom",
+    category: "venue",
+    experience: "25 years",
+    price: 4500,
+    price_unit: "event",
+    status: "active",
+    media: [],
+  });
+  api.get("/vendors/vendor-1", mockVendorDetail());
+  api.get("/reviews/service/svc-1", { items: [], total: 0, limit: 50, offset: 0 });
+
+  await page.goto("service/?id=svc-1");
+  await expect(page.getByText("25 years in business")).toBeVisible();
+  await expect(page.getByText("A flat rate for the space for your event.")).not.toHaveCount(0);
+  await expect(page.getByText(/however long it runs/)).toHaveCount(0);
+});

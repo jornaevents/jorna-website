@@ -190,6 +190,14 @@ export default function VendorProfilePage() {
             <button type="button" onClick={() => setEditing(true)} className={primaryClass}>
               Edit profile
             </button>
+            {/* The page clients see, to check an edit landed (staging
+                walkthrough #25). */}
+            <Link
+              href={`/vendor?id=${vendor.vendor_id}`}
+              className="inline-flex items-center rounded-[10px] border border-card-edge bg-card px-4 py-2 text-sm font-semibold text-ink transition hover:border-gold"
+            >
+              View as client
+            </Link>
           </div>
         </div>
       </section>

@@ -346,13 +346,13 @@ function Inbox() {
           ) : null}
           {category
             ? shown.map((c) => (
-                <ChatRow key={c.conversation_id} c={c} active={c.conversation_id === openId} onOpen={() => go({ event: event.key, cat: category, c: c.conversation_id })} />
+                <ChatRow key={c.conversation_id} c={c} myId={user?.user_id} active={c.conversation_id === openId} onOpen={() => go({ event: event.key, cat: category, c: c.conversation_id })} />
               ))
             : categoriesIn(event).map((cat) => (
                 <section key={cat.name} aria-label={cat.name}>
                   <h2 className="px-4 pt-4 pb-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">{cat.name}</h2>
                   {cat.chats.map((c) => (
-                    <ChatRow key={c.conversation_id} c={c} active={c.conversation_id === openId} onOpen={() => go({ event: event.key, c: c.conversation_id })} />
+                    <ChatRow key={c.conversation_id} c={c} myId={user?.user_id} active={c.conversation_id === openId} onOpen={() => go({ event: event.key, c: c.conversation_id })} />
                   ))}
                 </section>
               ))}
@@ -485,8 +485,21 @@ function PlanChats({
   );
 }
 
-function ChatRow({ c, active, onOpen }: { c: ConversationSummary; active: boolean; onOpen: () => void }) {
+function ChatRow({
+  c,
+  myId,
+  active,
+  onOpen,
+}: {
+  c: ConversationSummary;
+  myId?: string;
+  active: boolean;
+  onOpen: () => void;
+}) {
   const unread = c.unread_count ?? 0;
+  // The vendor's own photo when the chat has one, not just their initial
+  // (staging walkthrough #21).
+  const photo = c.members?.find((m) => m.user_id !== myId && m.pfp_url)?.pfp_url ?? null;
   const stage = knownLabel(c.label);
   const name = title(c);
   return (
@@ -498,9 +511,14 @@ function ChatRow({ c, active, onOpen }: { c: ConversationSummary; active: boolea
         active ? "bg-panel shadow-[inset_3px_0_0_var(--color-gold)]" : ""
       }`}
     >
-      <span className="grid size-9 place-items-center rounded-full bg-gold/15 font-serif text-sm font-bold text-ink">
-        {name.slice(0, 1).toUpperCase()}
-      </span>
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photo} alt="" className="size-9 rounded-full object-cover" />
+      ) : (
+        <span className="grid size-9 place-items-center rounded-full bg-gold/15 font-serif text-sm font-bold text-ink">
+          {name.slice(0, 1).toUpperCase()}
+        </span>
+      )}
       <span className="grid min-w-0 gap-0.5">
         <span className="flex min-w-0 items-baseline justify-between gap-2">
           <strong className="truncate text-sm text-ink">{name}</strong>

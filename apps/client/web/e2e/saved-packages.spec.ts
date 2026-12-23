@@ -165,7 +165,9 @@ test("Compare lays the saved packages side by side and removes one", async ({ pa
 test("with nothing saved, Compare points back to Explore; signed out, cards have no heart", async ({ page, api }) => {
   api.get("/vendors/search", mockVendorSearchResponse([mockVendorSearchItem()]));
   await page.goto("marketplace/");
-  await expect(page.getByRole("heading", { name: "Anjali Kapoor" })).toBeVisible();
+  // The package names the card; the vendor is under it (decision D4).
+  await expect(page.getByRole("heading", { name: "Full Day Wedding Photography" })).toBeVisible();
+  await expect(page.getByText("Anjali Kapoor")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Save / })).toHaveCount(0);
 
   await loginAs(page, api);

@@ -125,12 +125,16 @@ export function FilterTabs<T extends string>({
   value,
   onChange,
   label,
+  wrap = false,
 }: {
   options: { value: T; label: ReactNode; count?: number }[];
   value: T;
   onChange: (value: T) => void;
   /** Names the group for screen readers ("Booking stage"). */
   label: string;
+  /** Wrap onto a second row instead of scrolling: for a narrow column where
+   *  a scrolled-off tab reads as cut off ("Leads & boo…", walkthrough #30). */
+  wrap?: boolean;
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -157,7 +161,7 @@ export function FilterTabs<T extends string>({
 
   return (
     <div className="relative min-w-0 max-w-full">
-      <div ref={strip} role="tablist" aria-label={label} className="flex min-w-0 gap-0.5 overflow-x-auto rounded-[9px] bg-panel p-[3px] [scrollbar-width:thin]">
+      <div ref={strip} role="tablist" aria-label={label} className={`flex min-w-0 gap-0.5 rounded-[9px] bg-panel p-[3px] ${wrap ? "flex-wrap" : "overflow-x-auto [scrollbar-width:thin]"}`}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
