@@ -334,6 +334,13 @@ function LeadDrawer({
         </p>
       ) : null}
 
+      {item.guest_count && item.package_capacity && item.guest_count > item.package_capacity ? (
+        <p role="status" className="mt-3 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-sm text-ink">
+          {item.guest_count.toLocaleString()} guests is more than {item.service_name || "this package"} holds (up to{" "}
+          {item.package_capacity.toLocaleString()}). Offer a bigger space or talk numbers before you send a contract.
+        </p>
+      ) : null}
+
       <dl className="mt-5 grid grid-cols-2 gap-4 rounded-xl border border-card-edge bg-card p-4">
         <Detail label="Event date">{eventDate(item.event_date)}</Detail>
         <Detail label="Time">{hours(item.time_start, item.time_end) ?? "—"}</Detail>

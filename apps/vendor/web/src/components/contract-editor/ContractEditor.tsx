@@ -523,6 +523,12 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
             });
           }
         }
+        // A venue's event is at the venue (staging walkthrough #4): its
+        // package's address, unless a full address is already in.
+        const venue = usable.find(
+          (s) => s.service_id === (packageId ?? lead?.service_id) && s.category === "venue" && s.location,
+        );
+        if (venue?.location && !isCompleteLocation(start.location ?? "")) start.location = venue.location;
         const other = thread?.members?.find((m) => m.user_id !== mine.user_id);
         if (!lead && other?.name) start.clientName = other.name;
         if (thread && thread.has_inquiry === false && !editId && !requestId) {
@@ -760,6 +766,21 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
     [],
   );
   const businessName = vendorName(vendor, "Your business");
+  // Warnings beside Send, never blocks (staging walkthrough #6, #7): a venue
+  // package that holds fewer guests than the contract says, and a vendor
+  // paid off-platform with nowhere yet to be paid.
+  const overCapacity = (() => {
+    const guests = Number(draft.guestCount);
+    if (!guests) return null;
+    for (const line of draft.lines) {
+      const pkg = line.serviceId ? services.find((s) => s.service_id === line.serviceId) : undefined;
+      const capacity = Number(pkg?.attributes?.capacity);
+      if (pkg && capacity > 0 && guests > capacity) return { name: pkg.name, capacity, guests };
+    }
+    return null;
+  })();
+  const noPaymentDetails =
+    vendor?.payment_method !== "stripe" && !vendor?.venmo_handle?.trim() && !vendor?.zelle_contact?.trim();
 
   /** This block's problems. A terms problem belongs only to the section it's
    *  about: the one missing a title or text, or the one it names. */
@@ -1474,6 +1495,23 @@ export function ContractEditor({ mode = "contract" }: { mode?: "contract" | "tem
                 <button type="button" onClick={showProblems} className="font-semibold text-gold underline-offset-4 hover:underline">
                   Show me
                 </button>
+              </p>
+            ) : null}
+
+            {!isTemplate && overCapacity ? (
+              <p role="status" className="mt-3 rounded-lg bg-gold/10 px-3 py-2 text-xs text-ink-soft">
+                {overCapacity.guests.toLocaleString()} guests is more than {overCapacity.name} holds (up to{" "}
+                {overCapacity.capacity.toLocaleString()}).
+              </p>
+            ) : null}
+
+            {!isTemplate && noPaymentDetails ? (
+              <p role="status" className="mt-3 rounded-lg bg-gold/10 px-3 py-2 text-xs text-ink-soft">
+                Your client can&apos;t pay the deposit yet: add your Venmo or Zelle in{" "}
+                <Link href="/settings" className="font-semibold text-gold underline-offset-4 hover:underline">
+                  Settings
+                </Link>
+                . You can still send it.
               </p>
             ) : null}
 

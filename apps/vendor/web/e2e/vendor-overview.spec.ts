@@ -16,7 +16,10 @@ function isoInDays(days: number): string {
 
 /** Each of Overview's reads on its own route, and all five together on
  *  GET /vendors/me/overview — the same data, as the backend promises. */
-function mockOverview(api: import("./support/api-mock").ApiMock, { combined = true } = {}) {
+function mockOverview(
+  api: import("./support/api-mock").ApiMock,
+  { combined = true, extraPipeline = [] as Record<string, unknown>[] } = {},
+) {
   const vendor = mockVendorDetail();
   api.get("/vendors/me", vendor);
   const bookings = {
@@ -66,8 +69,15 @@ function mockOverview(api: import("./support/api-mock").ApiMock, { combined = tr
     items: [
       { id: "booking:request", source: "request", booking_id: "request", lead_id: null, name: "Priya Shah", stage: "inquiry", attention: "needs_you", attention_reason: "new_request", archived: false, created_at: hoursAgo(5), updated_at: now },
       { id: "lead:lead-1", source: "lead", booking_id: null, lead_id: "lead-1", name: "Anjali Rao", stage: "inquiry", attention: "needs_you", attention_reason: "new_lead", archived: false, created_at: "2026-08-01T00:00:00Z", updated_at: now },
+      ...extraPipeline,
     ],
-    counts: { inquiries: 2, negotiations: 0, needs_you: 2, waiting: 0, archived: 0 },
+    counts: {
+      inquiries: 2,
+      negotiations: extraPipeline.length,
+      needs_you: 2 + extraPipeline.length,
+      waiting: 0,
+      archived: 0,
+    },
   };
   api.get("/leads/pipeline", pipeline);
   if (combined) {
@@ -84,6 +94,28 @@ function separateReads(api: import("./support/api-mock").ApiMock, vendorId: stri
 }
 
 test.describe("vendor overview (/overview)", () => {
+  test("a contract the client signed is named first, with a way to sign it and a Contracts badge", async ({ page, api }) => {
+    await loginAs(page, api, VENDOR_USER);
+    mockOverview(api, {
+      extraPipeline: [
+        {
+          id: "booking:signed-by-client", source: "contract", booking_id: "signed-by-client", lead_id: null,
+          name: "Walkthrough Demo", service_name: "Grand Ballroom", event_date: "2027-06-19", stage: "negotiation",
+          attention: "needs_you", attention_reason: "countersign", archived: false,
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        },
+      ],
+    });
+
+    await page.goto("overview/");
+    await expect(page.getByText("1 contract to sign and 2 leads need you.")).toBeVisible();
+    const sign = page.getByRole("region", { name: "Contracts to sign" }).getByRole("link");
+    await expect(sign).toContainText("Walkthrough Demo signed Grand Ballroom");
+    await expect(sign).toHaveAttribute("href", /\/contracts\/view\/?\?id=signed-by-client/);
+    const nav = page.getByRole("navigation", { name: "Vendor" });
+    await expect(nav.getByRole("link", { name: /Contracts/ })).toContainText("1");
+  });
+
   test("everything comes in one request, and the next pages find it", async ({ page, api }) => {
     await loginAs(page, api, VENDOR_USER);
     const vendor = mockOverview(api);

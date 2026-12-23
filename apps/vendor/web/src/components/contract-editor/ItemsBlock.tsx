@@ -75,10 +75,10 @@ export function ItemsBlock({
         <p className="text-sm text-ink-faint">You don&apos;t have any packages listed yet — add one on your listing first.</p>
       ) : null}
       {draft.lines.length ? (
-        <div className="grid gap-2">
+        <div className="@container grid gap-2">
           <div
             aria-hidden="true"
-            className="hidden grid-cols-[minmax(0,1fr)_5rem_7.5rem_6.5rem_3.5rem] gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.05em] text-ink-faint sm:grid"
+            className="hidden grid-cols-[minmax(0,1fr)_5rem_7.5rem_6.5rem_3.5rem] gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.05em] text-ink-faint @2xl:grid"
           >
             <span>Item</span>
             <span>Qty</span>
@@ -89,9 +89,9 @@ export function ItemsBlock({
           {draft.lines.map((l) => (
             <div
               key={l.key}
-              className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-line-soft p-2 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem_6.5rem_3.5rem] sm:border-0 sm:p-0"
+              className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-line-soft p-2 @2xl:grid-cols-[minmax(0,1fr)_5rem_7.5rem_6.5rem_3.5rem] @2xl:border-0 @2xl:p-0"
             >
-              <div className="col-span-4 min-w-0 sm:col-span-1">
+              <div className="col-span-4 min-w-0 @2xl:col-span-1">
                 <input
                   aria-label="Item"
                   value={l.name}

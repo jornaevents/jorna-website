@@ -99,9 +99,13 @@ function initials(name?: string | null): string {
  *  payments past due (web #170, which said "Nothing needs you" while
  *  Bookings said "Your move"). "Leads", not "clients waiting": a draft you
  *  haven't sent or a hold that ran out needs you with no client waiting. */
-function todayLine(needReply: number, money: { confirm: number; overdue: number }): string {
+function todayLine(needReply: number, toSign: number, money: { confirm: number; overdue: number }): string {
   const parts: string[] = [];
-  if (needReply) parts.push(needReply === 1 ? "1 lead needs you" : `${needReply} leads need you`);
+  // A contract the client signed is the step that books it, so it's named
+  // first and not folded into "leads" (staging walkthrough #22).
+  if (toSign) parts.push(toSign === 1 ? "1 contract to sign" : `${toSign} contracts to sign`);
+  const leadsLeft = needReply - toSign;
+  if (leadsLeft > 0) parts.push(leadsLeft === 1 ? "1 lead needs you" : `${leadsLeft} leads need you`);
   if (money.confirm) parts.push(money.confirm === 1 ? "1 payment to confirm" : `${money.confirm} payments to confirm`);
   if (money.overdue) parts.push(money.overdue === 1 ? "1 payment is overdue" : `${money.overdue} payments are overdue`);
   if (!parts.length) return "Nothing needs you today.";
@@ -472,7 +476,7 @@ function BookingsCard({ bookings }: { bookings: VendorBooking[] }) {
   );
 }
 
-function InboxCard({ conversations }: { conversations: ConversationSummary[] }) {
+function InboxCard({ conversations, myUserId }: { conversations: ConversationSummary[]; myUserId: string }) {
   const latest = useMemo(
     () =>
       [...conversations]
@@ -517,7 +521,9 @@ function InboxCard({ conversations }: { conversations: ConversationSummary[] }) 
                         {relativeTime(c.last_message?.created_at)}
                       </small>
                     </span>
-                    <span className="truncate text-xs text-ink-faint">{c.last_message?.content || "Attachment"}</span>
+                    <span className="truncate text-xs text-ink-faint">{c.last_message?.kind === "contract" && c.last_message.sender_id === myUserId
+                        ? "You sent a contract"
+                        : c.last_message?.content || "Attachment"}</span>
                   </span>
                 </Link>
               </li>
@@ -593,6 +599,10 @@ function OverviewInner() {
   }, [user, leadsView, load, router, attempt, dataVersion]);
 
   const upcoming = useMemo(() => (snap ? upcomingBookings(snap.bookings) : []), [snap]);
+  const toSign = useMemo(
+    () => (snap?.pipeline?.items ?? []).filter((i) => !i.archived && i.attention_reason === "countersign"),
+    [snap],
+  );
   const leads = useMemo<LeadNumbers>(() => {
     if (snap?.pipeline) return pipelineNumbers(snap.pipeline);
     const fallback = snap ? leadSummary(snap.bookings, snap.leads) : { open: 0, needReply: 0 };
@@ -635,9 +645,27 @@ function OverviewInner() {
       <PageHeader
         eyebrow={now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         title={firstName ? `${greeting(now)}, ${firstName}` : greeting(now)}
-        subtitle={todayLine(leads.needReply, moneyWaiting(snap.bookings))}
+        subtitle={todayLine(leads.needReply, toSign.length, moneyWaiting(snap.bookings))}
         action={<NewMenu />}
       />
+
+      {toSign.length ? (
+        <section aria-label="Contracts to sign" className="mb-4 grid gap-2">
+          {toSign.map((item) => (
+            <Link
+              key={item.id}
+              href={`/contracts/view?id=${item.booking_id}`}
+              className="flex items-center justify-between gap-3 rounded-xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm text-ink transition hover:bg-gold/15"
+            >
+              <span>
+                <strong>{item.name}</strong> signed{item.service_name ? ` ${item.service_name}` : " your contract"}. Sign it
+                to book {item.event_date ? "the date" : "it"}.
+              </span>
+              <span className="shrink-0 font-semibold text-gold">Sign contract →</span>
+            </Link>
+          ))}
+        </section>
+      ) : null}
 
       {snap.pipeline?.items.length === 0 && !snap.bookings.length && !snap.leads.length && !snap.conversations.length ? (
         <section aria-labelledby="overview-get-started" className="mb-4 rounded-xl border border-card-edge bg-card p-5">
@@ -660,7 +688,7 @@ function OverviewInner() {
           onStep={upcoming.length > 1 ? step : undefined}
         />
         <BookingsCard bookings={snap.bookings} />
-        <InboxCard conversations={snap.conversations} />
+        <InboxCard conversations={snap.conversations} myUserId={user.user_id} />
       </div>
     </div>
   );
