@@ -117,6 +117,31 @@ test("with one event there's no event list", async ({ page, api }) => {
   await expect(page.getByRole("button", { name: "All events" })).toHaveCount(0);
 });
 
+test("a chat shows the vendor's photo when they have one (walkthrough #21)", async ({ page, api }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginAs(page, api);
+  const photo = "https://cdn.example.com/oasis.jpg";
+  shell(
+    api,
+    [
+      chat("cake", "Royal Caterers", {
+        event_id: "bday",
+        vendor_category: "catering",
+        members: [{ user_id: "user-1", name: "Priya", pfp_url: "https://cdn.example.com/me.jpg" }, { user_id: "vu-cake", name: "Royal Caterers", pfp_url: photo }],
+      }),
+      BIRTHDAY_CHATS[1],
+    ],
+    [BIRTHDAY],
+  );
+  await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }));
+
+  await page.goto("messages/");
+  const list = page.getByRole("navigation", { name: "Anaya's 1st Birthday conversations" });
+  await expect(list.getByRole("button", { name: /Royal Caterers/ }).locator("img")).toHaveAttribute("src", photo);
+  // No photo, the initial stays.
+  await expect(list.getByRole("button", { name: /Bloom & Diya Decor/ }).locator("img")).toHaveCount(0);
+});
+
 test("an old chat link opens the chat in its place", async ({ page, api }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, api);

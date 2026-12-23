@@ -211,6 +211,26 @@ test.describe("vendor profile (/vendor-profile)", () => {
     await expect(preview.getByText("Open to out-of-state events")).toBeVisible();
   });
 
+  test("View as client opens the page clients see (walkthrough #25)", async ({ page, api }) => {
+    await openProfile(page, api);
+    await expect(page.getByRole("link", { name: "View as client" })).toHaveAttribute("href", /\/vendor\/?\?id=vendor-1$/);
+  });
+
+  test("packages show their photo, and a coverage every row shares isn't repeated (walkthrough #26)", async ({ page, api }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.route("https://example.test/**", (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }));
+    await openProfile(page, api, {
+      services: [
+        pkg({ media: [{ url: "https://example.test/hall.jpg", type: "image" }] }),
+        pkg({ service_id: "svc-2", name: "Sangeet set" }),
+      ],
+    });
+    const first = page.getByRole("button", { name: /Reception set/ }).first();
+    await expect(first.locator("img")).toHaveAttribute("src", "https://example.test/hall.jpg");
+    await expect(page.getByRole("button", { name: /Sangeet set/ }).first()).toContainText("02");
+    await expect(first.getByText("Coverage", { exact: true })).toHaveCount(0);
+  });
+
   test("a package can be marked most popular", async ({ page, api }) => {
     const { setServices } = await openProfile(page, api);
     api.patch("/services/svc-1", ({ route }: HandlerArgs) => {

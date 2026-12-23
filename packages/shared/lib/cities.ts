@@ -144,6 +144,13 @@ const ROWS: Row[] = [
   ["Santa Clara", "CA", 37.35, -121.96],
   ["Sunnyvale", "CA", 37.37, -122.04],
   ["Fremont", "CA", 37.55, -121.99],
+  // Fremont's neighbours, for its banquet halls (staging walkthrough #13).
+  ["Newark", "CA", 37.53, -122.04],
+  ["Union City", "CA", 37.6, -122.02],
+  ["Hayward", "CA", 37.67, -122.08],
+  ["San Leandro", "CA", 37.72, -122.16],
+  ["Livermore", "CA", 37.68, -121.77],
+  ["Santa Rosa", "CA", 38.44, -122.71],
   ["Milpitas", "CA", 37.43, -121.9],
   ["Cupertino", "CA", 37.32, -122.03],
   ["Mountain View", "CA", 37.39, -122.08],

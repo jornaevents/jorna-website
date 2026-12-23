@@ -315,7 +315,9 @@ function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: stri
           {/* A package with set hours isn't "however long it runs" (#163). */}
           {service.included_hours
             ? `A flat rate covering ${service.included_hours} hours.`
-            : "A flat rate for the whole event, however long it runs."}
+            : service.category === "venue"
+              ? "A flat rate for the space for your event."
+              : "A flat rate for the whole event, however long it runs."}
         </p>
       )}
 
@@ -528,7 +530,11 @@ function ServiceInner() {
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {service.experience ? <Pill>{service.experience}</Pill> : null}
+              {/* "25 years" on its own was a number with no noun (staging
+                  walkthrough #16); the backend writes it as "N years". */}
+              {service.experience ? (
+                <Pill>{/^\d+ years?$/.test(service.experience.trim()) ? `${service.experience.trim()} in business` : service.experience}</Pill>
+              ) : null}
               {duration ? <Pill>Up to {duration}</Pill> : null}
             </div>
           </header>

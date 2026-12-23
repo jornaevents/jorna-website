@@ -874,7 +874,7 @@ function LeadsInner() {
           <p className="py-14 text-center text-sm text-ink-faint">
             {filter === "archived"
               ? "Nothing archived."
-              : "No leads here yet. Inquiries from your inquiry form, requests from the marketplace, clients you add from Messages and contracts you send all show up here. Share your inquiry form from New to get your first one."}
+              : "No leads here yet. Inquiries from your inquiry form, requests from the marketplace, clients you add from Messages and contracts you send all show up here. Share your inquiry form from the button above to get your first one."}
           </p>
         ) : null}
 

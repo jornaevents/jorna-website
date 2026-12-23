@@ -606,6 +606,10 @@ export function ServicesManager({
   // Listed and private packages in the vendor's order (the backend already
   // sorts by it); archived ones set apart underneath.
   const ordered = services.filter((x) => x.status !== "archived");
+  // The same coverage on every row says nothing a row needs to repeat
+  // (staging walkthrough #26): the column goes; each package still shows it
+  // when opened.
+  const sameCoverage = ordered.length > 1 && new Set(ordered.map((x) => coverage(x))).size === 1;
   const archived = services.filter((x) => x.status === "archived");
   const unitNoun = PRICE_UNITS.find((u) => u.value === form.price_unit)?.label.toLowerCase();
 
@@ -1003,6 +1007,8 @@ export function ServicesManager({
         <div className="mt-5 grid gap-2">
           {ordered.map((s, index) => {
             const unit = priceUnitLabel(s.price_unit);
+            const cover = usableMedia(s.media)[0];
+            const coverSrc = cover ? (cover.type === "video" ? cover.thumbnail_url : cover.url) : null;
             const details = [
               `${money(s.price)} ${unit}`.trim(),
               s.included_hours ? `${s.included_hours} hrs included` : null,
@@ -1021,9 +1027,20 @@ export function ServicesManager({
                   type="button"
                   aria-expanded={expanded === s.service_id}
                   onClick={() => setExpanded(expanded === s.service_id ? null : s.service_id)}
-                  className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto_auto] items-center gap-3 px-3.5 py-3.5 text-left md:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_8rem_auto]"
+                  className={`grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto_auto] items-center gap-3 px-3.5 py-3.5 text-left ${
+                    sameCoverage
+                      ? "md:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,0.8fr)_8rem_auto]"
+                      : "md:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_8rem_auto]"
+                  }`}
                 >
-                  <span className="serif text-sm text-ink-faint">{String(index + 1).padStart(2, "0")}</span>
+                  {/* The package's own first photo, so a list of halls reads
+                      at a glance (staging walkthrough #26). */}
+                  {coverSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={coverSrc} alt="" className="size-9 rounded-lg object-cover" />
+                  ) : (
+                    <span className="serif text-sm text-ink-faint">{String(index + 1).padStart(2, "0")}</span>
+                  )}
                   <span className="grid min-w-0">
                     <span className="flex min-w-0 items-center gap-2">
                       <strong className="truncate text-sm text-ink">{s.name}</strong>
@@ -1040,10 +1057,12 @@ export function ServicesManager({
                     </span>
                     <small className="truncate text-xs text-ink-faint">{s.description || details.slice(1).join(" · ")}</small>
                   </span>
-                  <span className="hidden min-w-0 md:grid">
-                    <small className="text-[0.68rem] text-ink-faint">Coverage</small>
-                    <strong className="truncate text-sm text-ink">{coverage(s)}</strong>
-                  </span>
+                  {sameCoverage ? null : (
+                    <span className="hidden min-w-0 md:grid">
+                      <small className="text-[0.68rem] text-ink-faint">Coverage</small>
+                      <strong className="truncate text-sm text-ink">{coverage(s)}</strong>
+                    </span>
+                  )}
                   <span className="hidden min-w-0 md:grid">
                     <small className="text-[0.68rem] text-ink-faint">Category</small>
                     <strong className="truncate text-sm text-ink">{bestFor(s, categories, taxonomy)}</strong>

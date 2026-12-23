@@ -44,6 +44,20 @@ export function VendorAccountGate({ children }: { children: React.ReactNode }) {
 
   if (side !== "vendor" && side !== "vendor-setup") return <>{children}</>;
 
+  // A vendor opening their own inquiry link wants to see what clients see
+  // (staging walkthrough #30), not a wall. Sending stays a client's: the
+  // backend refuses a vendor account, and the notice says so first.
+  if (side === "vendor" && (pathname === "/inquire" || pathname.startsWith("/inquire/"))) {
+    return (
+      <>
+        <p role="note" className="bg-gold/15 px-4 py-2.5 text-center text-sm text-ink">
+          This is how clients see your inquiry form. Only a client account can send it.
+        </p>
+        {children}
+      </>
+    );
+  }
+
   // A vendor who hasn't finished setting up is sent to finish, not to a
   // dashboard that would only send them there.
   const setup = side === "vendor-setup";

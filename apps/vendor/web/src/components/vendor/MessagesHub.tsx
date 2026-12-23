@@ -560,6 +560,7 @@ export function MessagesHub() {
           </label>
           <div className="mx-4 mt-3 mb-2">
             <FilterTabs<Filter>
+              wrap
               label="Show"
               value={filter}
               onChange={setFilter}
