@@ -34,7 +34,7 @@ interface SidebarItem {
   label: string;
   icon: IconName;
   match: (pathname: string) => boolean;
-  badge?: "leads" | "messages" | "bookings";
+  badge?: "leads" | "messages" | "bookings" | "contracts";
 }
 
 const prefix = (...paths: string[]) => (pathname: string) =>
@@ -54,7 +54,7 @@ const ITEMS: SidebarItem[] = [
     match: prefix("/messages", "/conversation"),
     badge: "messages",
   },
-  { href: "/contracts", label: "Contracts", icon: "contract", match: prefix("/contracts") },
+  { href: "/contracts", label: "Contracts", icon: "contract", match: prefix("/contracts"), badge: "contracts" },
   { href: "/my-calendar", label: "Calendar", icon: "calendar", match: prefix("/my-calendar") },
   { href: "/my-earnings", label: "Earnings", icon: "earnings", match: prefix("/my-earnings") },
 ];
@@ -107,7 +107,15 @@ function NavLink({
           {badge > 99 ? "99+" : badge}
           <span className="sr-only">
             {" "}
-            {item.badge === "messages" ? "unread" : item.badge === "bookings" ? "new" : badge === 1 ? "needs you" : "need you"}
+            {item.badge === "messages"
+              ? "unread"
+              : item.badge === "bookings"
+                ? "new"
+                : item.badge === "contracts"
+                  ? "to sign"
+                  : badge === 1
+                    ? "needs you"
+                    : "need you"}
           </span>
         </span>
       ) : null}
@@ -212,6 +220,7 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
   const [leadsBadge, setLeadsBadge] = useState(0);
   const [messagesBadge, setMessagesBadge] = useState(0);
   const [bookingsBadge, setBookingsBadge] = useState(0);
+  const [contractsBadge, setContractsBadge] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useOverlay<HTMLDivElement>(menuOpen, () => setMenuOpen(false));
 
@@ -253,7 +262,13 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
     if (!signedIn) return;
     let cancelled = false;
     leadPipeline()
-      .then((p) => !cancelled && setLeadsBadge(p.counts.needs_you))
+      .then((p) => {
+        if (cancelled) return;
+        setLeadsBadge(p.counts.needs_you);
+        // Contracts the client signed, waiting on the vendor's signature: the
+        // step that books it, which "1 lead needs you" hid (walkthrough #22).
+        setContractsBadge(p.items.filter((i) => !i.archived && i.attention_reason === "countersign").length);
+      })
       .catch(() =>
         loadAttention()
           .then((items) => !cancelled && setLeadsBadge(items.length))
@@ -287,7 +302,9 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
         ? messagesBadge
         : item.badge === "bookings"
           ? bookingsBadge
-          : 0;
+          : item.badge === "contracts"
+            ? contractsBadge
+            : 0;
   const close = () => setMenuOpen(false);
 
   const mainNav = (onNavigate?: () => void) => (

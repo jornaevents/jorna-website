@@ -264,6 +264,35 @@ test.describe("vendor leads (/leads)", () => {
     expect(api.requestsTo("PATCH", "/leads/l2")[0].body).toEqual({ status: "lost" });
   });
 
+  test("an inquiry's time and value show, and too many guests for the hall is flagged", async ({ page, api }) => {
+    await loginAs(page, api);
+    const lead = item({
+      id: "lead:l9",
+      source: "lead",
+      booking_id: null,
+      lead_id: "l9",
+      name: "Walkthrough Demo",
+      service_name: "Grand Ballroom",
+      attention_reason: "new_lead",
+      lead_status: "new",
+      lead_source: "inquiry_form",
+      time_start: "18:00",
+      time_end: "23:00",
+      guest_count: 300,
+      package_capacity: 250,
+      estimated_value_cents: 450000,
+    });
+    api.get("/vendors/me", mockVendorDetail());
+    api.get("/leads/pipeline", { items: [lead], counts: { inquiries: 1, negotiations: 0, needs_you: 1, waiting: 0, archived: 0 } });
+
+    await page.goto("leads/");
+    await page.getByRole("button", { name: /Walkthrough Demo/ }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByRole("status")).toContainText("300 guests is more than Grand Ballroom holds (up to 250)");
+    await expect(drawer).toContainText("$4,500");
+    await expect(drawer).toContainText("6:00 PM");
+  });
+
   test("a lead marked not going ahead can be unarchived, back as new", async ({ page, api }) => {
     await loginAs(page, api);
     const closed = item({

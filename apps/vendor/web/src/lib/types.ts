@@ -1462,6 +1462,8 @@ export interface PipelineItem {
   time_start?: string | null;
   time_end?: string | null;
   guest_count?: number | null;
+  /** A lead's venue package's guest capacity (backend #249); null otherwise. */
+  package_capacity?: number | null;
   created_at: string | null;
   updated_at: string | null;
   /** Leads only. */

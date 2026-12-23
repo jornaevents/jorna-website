@@ -252,3 +252,48 @@ test.describe("contract editor checks", () => {
     expect(calls[0].body).not.toHaveProperty("allow_held_clash");
   });
 });
+
+test.describe("contract editor: what the staging walkthrough found (#4, #6, #7)", () => {
+  function mockVenue(api: ApiMock, vendorOver: Record<string, unknown> = {}) {
+    const vendor = mockVendorDetail({ f_name: "Oasis", l_name: "Palace", category: "venue", ...vendorOver });
+    api.get("/vendors/me", vendor);
+    api.get("/services", {
+      items: [
+        {
+          service_id: "svc-hall",
+          vendor_id: vendor.vendor_id,
+          name: "Grand Ballroom",
+          price: 4500,
+          category: "venue",
+          location: "35145 Newark Blvd, Newark, CA 94560",
+          attributes: { capacity: 250 },
+          add_ons: [],
+        },
+      ],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
+    api.get("/contract-templates", { items: [], total: 0 });
+  }
+
+  test("a venue's own address fills in, and too many guests or no way to be paid is flagged", async ({ page, api }) => {
+    await loginAs(page, api);
+    mockVenue(api, { payment_method: "manual", venmo_handle: null, zelle_contact: null });
+    await page.goto("contracts/new/?conversation=c1&scratch=1&package=svc-hall");
+    await expect(page.getByLabel("Street address")).toHaveValue("35145 Newark Blvd");
+
+    const rail = page.getByRole("complementary", { name: "Send" });
+    await expect(rail.getByText(/add your Venmo or Zelle/)).toBeVisible();
+    await page.getByLabel("Guest count (optional)").fill("300");
+    await expect(rail.getByText("300 guests is more than Grand Ballroom holds (up to 250).")).toBeVisible();
+  });
+
+  test("a vendor with Venmo set sees no payment warning", async ({ page, api }) => {
+    await loginAs(page, api);
+    mockVenue(api, { payment_method: "manual", venmo_handle: "@oasis-palace" });
+    await page.goto("contracts/new/?conversation=c1&scratch=1&package=svc-hall");
+    await expect(page.getByLabel("Street address")).toHaveValue("35145 Newark Blvd");
+    await expect(page.getByRole("complementary", { name: "Send" }).getByText(/Venmo or Zelle/)).toHaveCount(0);
+  });
+});

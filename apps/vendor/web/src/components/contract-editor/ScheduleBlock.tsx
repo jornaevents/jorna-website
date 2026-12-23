@@ -52,13 +52,13 @@ export function ScheduleBlock({
           </button>
         ))}
       </div>
-      <div className="mt-3 grid gap-2">
+      <div className="@container mt-3 grid gap-2">
         {draft.schedule.map((i, idx) => (
           <div
             key={i.key}
-            className="grid grid-cols-2 items-end gap-2 rounded-lg border border-line-soft p-2.5 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)_7.5rem_3.5rem]"
+            className="grid grid-cols-2 items-end gap-2 rounded-lg border border-line-soft p-2.5 @2xl:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)_7.5rem_3.5rem]"
           >
-            <label className="col-span-2 block min-w-0 sm:col-span-1">
+            <label className="col-span-2 block min-w-0 @2xl:col-span-1">
               <span className="mb-1 block text-[0.68rem] text-ink-faint">Payment {idx + 1}</span>
               <input aria-label="Name" value={i.label} onChange={(e) => updateInstallment(i.key, { label: e.target.value })} className={inputClass} />
             </label>
