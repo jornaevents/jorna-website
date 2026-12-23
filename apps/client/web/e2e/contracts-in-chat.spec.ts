@@ -52,13 +52,15 @@ test.describe("contracts in the chat", () => {
         {
           message_id: "m1", conversation_id: "c1", sender_id: "vendor-user", sender_name: "Lens and Light Studio",
           content: "Lens and Light Studio sent you a contract to review and sign.", created_at: now, kind: "contract",
-          meta: { booking_id: "b9", contract_status: "sent" },
+          meta: { booking_id: "b9", contract_status: "sent", amount_cents: 450000, date_iso: "2027-06-19" },
         },
       ],
       total: 1, limit: 100, offset: 0,
     });
 
     await page.goto("conversation/?id=c1");
+    // What and when, before it's opened.
+    await expect(page.getByTestId("contract-card-facts")).toHaveText(/^\$4,500 · .*19.*2027$/);
     // The whole card is the button, and it opens the contract by its booking —
     // the current version, not the one this message was sent with.
     const card = page.getByRole("link", { name: /sent you a contract to review and sign/ });

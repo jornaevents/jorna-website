@@ -219,7 +219,9 @@ function FieldStatus({ state, vendorName, missingDetails, onOpen }: { state: Fie
       {/* "Round 2" right after their own send read as if the vendor had
           already answered (2026-10-26 test); say what's happening instead. */}
       <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">
-        {waitingOnMe ? "Your turn" : waitingOnThem ? `Waiting on ${vendorName}` : "Agreed"}
+        {/* Nothing waiting on either side isn't "Agreed" until it's signed
+            (staging walkthrough #19). */}
+        {waitingOnMe ? "Your turn" : waitingOnThem ? `Waiting on ${vendorName}` : "Ready to sign"}
       </p>
       <p className="mt-1 text-sm text-ink">
         {waitingOnMe

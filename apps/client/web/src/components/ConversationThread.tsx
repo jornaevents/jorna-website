@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { prettyDate } from "@/lib/myEvents";
 import { InquiryCard } from "@jorna/shared/components/InquiryCard";
 import { InquiryRequestCard } from "@jorna/shared/components/InquiryRequestCard";
 import { DetailProposalCard, ProposeDetailForm, isDetailProposal, packageInChat, todayIso, type AddOnChoice } from "@jorna/shared/components/DetailProposal";
@@ -509,7 +510,7 @@ export function ConversationThread({
                   {m.kind === "offer" ? (
                     <OfferCard message={m} mine={mine} conversation={meta} />
                   ) : m.kind === "contract" && typeof m.meta?.booking_id === "string" ? (
-                    <ContractCard text={m.content} bookingId={m.meta.booking_id} mine={mine} />
+                    <ContractCard text={m.content} bookingId={m.meta.booking_id} mine={mine} meta={m.meta} />
                   ) : m.kind === "detail_proposal" && isDetailProposal(m.meta) ? (
                     <DetailProposalCard
                       meta={m.meta}
@@ -701,7 +702,22 @@ export function ConversationThread({
 /** A contract sent in the chat (backend DECISIONS #48). The whole card is
  *  the link, and it opens the contract as it stands now, not as it was when
  *  this message was sent. */
-function ContractCard({ text, bookingId, mine }: { text: string; bookingId: string; mine: boolean }) {
+function ContractCard({
+  text,
+  bookingId,
+  mine,
+  meta,
+}: {
+  text: string;
+  bookingId: string;
+  mine: boolean;
+  meta?: { amount_cents?: unknown; date_iso?: unknown } | null;
+}) {
+  // What and when, so the card says something before it's opened (staging
+  // walkthrough #17). A contract sent before the backend added them has none.
+  const amount = typeof meta?.amount_cents === "number" && meta.amount_cents > 0 ? money(meta.amount_cents) : null;
+  const when = typeof meta?.date_iso === "string" ? prettyDate(meta.date_iso) : null;
+  const facts = [amount, when].filter(Boolean).join(" · ");
   return (
     <Link
       href={contractInChatPath(bookingId)}
@@ -709,6 +725,7 @@ function ContractCard({ text, bookingId, mine }: { text: string; bookingId: stri
     >
       <p className="eyebrow">Contract</p>
       <p className="mt-1.5 text-sm text-ink">{mine ? "You sent a contract." : text}</p>
+      {facts ? <p className="mt-1 text-sm font-semibold text-ink" data-testid="contract-card-facts">{facts}</p> : null}
       <span className="mt-3 inline-flex items-center rounded-full bg-maroon px-4 py-2 text-sm font-semibold text-ground group-hover:brightness-110">
         Open contract
       </span>
