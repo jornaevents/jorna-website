@@ -163,7 +163,7 @@ export function InquiryForm({
   // `failed`: the list didn't load, so there's nothing to pick from.
   const [packages, setPackages] = useState<{
     vendorId: string;
-    items: { id: string; name: string; perGuest: boolean }[];
+    items: { id: string; name: string; perGuest: boolean; venueAt: string | null }[];
     failed?: boolean;
   } | null>(null);
   const [guests, setGuests] = useState(agreed?.guests != null ? String(agreed.guests) : (draft?.guests ?? ""));
@@ -218,7 +218,14 @@ export function InquiryForm({
       .then((page) => {
         if (!cancelled) setPackages({
             vendorId,
-            items: page.items.map((p) => ({ id: p.service_id, name: p.name, perGuest: priceUnitKind(p.price_unit) === "person" })),
+            items: page.items.map((p) => ({
+              id: p.service_id,
+              name: p.name,
+              perGuest: priceUnitKind(p.price_unit) === "person",
+              // A venue package is a place: asking for it is asking to hold
+              // the event there (staging walkthrough #5).
+              venueAt: p.category === "venue" && p.location?.trim() ? p.location.trim() : null,
+            })),
           });
       })
       .catch(() => !cancelled && setPackages({ vendorId, items: [], failed: true }));
@@ -239,6 +246,9 @@ export function InquiryForm({
   const noPackages = loaded != null && packageOptions.length === 0;
   // Priced per guest, so the vendor can't quote without a count.
   const needsGuests = packageOptions.find((p) => p.id === chosen)?.perGuest ?? false;
+  // At a venue's own package, the event is there: no question to answer, and
+  // the backend puts the package's address on the lead.
+  const venueAt = packageOptions.find((p) => p.id === chosen)?.venueAt ?? null;
 
   // Only events still ahead; a past one isn't what they're asking about —
   // unless it's the one this chat is already about.
@@ -297,8 +307,8 @@ export function InquiryForm({
     if (!date) found.date = "Add your event date";
     if (!eventType.trim()) found.event = "Add what the event is";
     if (Boolean(timeStart) !== Boolean(timeEnd)) found.time = "Add both a start and an end time, or leave both out";
-    if (where === "city" && !cityAndState(city)) found.where = "Pick the city from the list, or type it as City, ST";
-    if (where === "venue" && addressGaps(venue).some((g) => g !== "line2")) found.where = "Add the venue's full address";
+    if (!venueAt && where === "city" && !cityAndState(city)) found.where = "Pick the city from the list, or type it as City, ST";
+    if (!venueAt && where === "venue" && addressGaps(venue).some((g) => g !== "line2")) found.where = "Add the venue's full address";
     const count = guests.trim() ? Number(guests) : null;
     if (count !== null && (!Number.isInteger(count) || count < 1 || count > 100_000)) {
       found.guests = "Guest count must be between 1 and 100,000";
@@ -315,7 +325,7 @@ export function InquiryForm({
     const count = check();
     if (count === false) return;
     if (!user) {
-      leaveFor(`/login?mode=register&next=${encodeURIComponent(back)}`);
+      leaveFor(`/login?mode=register&inquiry=${encodeURIComponent(vendorName)}&next=${encodeURIComponent(back)}`);
       return;
     }
     if (user.email_verified === false) {
@@ -329,11 +339,16 @@ export function InquiryForm({
       const reply = await sendInquiry(vendorId, {
         event_date_iso: date || null,
         event_type: eventType.trim() || null,
-        location_kind: where,
-        location_street: where === "venue" ? [venue.line1, venue.line2].map((x) => x.trim()).filter(Boolean).join(", ") : null,
-        location_city: place ? place.city : venue.city.trim(),
-        location_state: place ? place.state : venue.state,
-        location_zip: where === "venue" ? venue.zip.trim() : null,
+        ...(venueAt
+          ? {}
+          : {
+              location_kind: where,
+              location_street:
+                where === "venue" ? [venue.line1, venue.line2].map((x) => x.trim()).filter(Boolean).join(", ") : null,
+              location_city: place ? place.city : venue.city.trim(),
+              location_state: place ? place.state : venue.state,
+              location_zip: where === "venue" ? venue.zip.trim() : null,
+            }),
         service_id: chosen,
         guest_count: count,
         ...(timeStart && timeEnd ? { time_start: timeStart, time_end: timeEnd } : {}),
@@ -477,6 +492,15 @@ export function InquiryForm({
         </div>
       </div>
 
+      {venueAt ? (
+        <div>
+          <p className="text-sm font-medium text-ink-soft">Where&apos;s the event?</p>
+          <p className="mt-1 text-sm text-ink" data-testid="inquiry-venue">
+            At {vendorName},{" "}
+            {venueAt}
+          </p>
+        </div>
+      ) : (
       <fieldset className="grid gap-3" {...described("where")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <legend className="text-sm font-medium text-ink-soft">Where&apos;s the event?</legend>
@@ -505,6 +529,7 @@ export function InquiryForm({
         )}
         {err("where")}
       </fieldset>
+      )}
 
       <div>
         <div className="flex items-baseline justify-between gap-3">

@@ -188,10 +188,10 @@ function ContractInner() {
       </div>
     );
   }
-  return <ContractRead token={token} />;
+  return <ContractRead token={token} fromChat={Boolean(bookingId)} />;
 }
 
-function ContractRead({ token }: { token: string }) {
+function ContractRead({ token, fromChat }: { token: string; fromChat: boolean }) {
   const [contract, setContract] = useState<Contract | null>(null);
   const [error, setError] = useState<string | null>(token ? null : "This link is missing its contract.");
   const [markingId, setMarkingId] = useState<string | null>(null);
@@ -256,8 +256,11 @@ function ContractRead({ token }: { token: string }) {
   return (
     <div className="mx-auto w-[min(var(--container-page),100%-2rem)] py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href="/bundles" className="text-sm text-ink-soft hover:text-ink">
-          ← Your plans
+        {/* Opened by booking id is opened from a chat's contract card, so
+            back is Messages; a link by token comes from a plan or an email
+            (staging walkthrough #18). */}
+        <Link href={fromChat ? "/messages" : "/bundles"} className="text-sm text-ink-soft hover:text-ink">
+          {fromChat ? "← Messages" : "← My events"}
         </Link>
         {c.signed_at ? (
           <Button variant="ghost" size="md" onClick={() => window.print()}>

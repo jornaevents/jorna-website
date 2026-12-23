@@ -22,7 +22,9 @@ export default function HomePage() {
       return;
     }
     let cancelled = false;
-    clientLanding().then((path) => !cancelled && window.location.replace(`/client${path}/`));
+    clientLanding().then(
+      (path) => !cancelled && window.location.replace(`/client${path.includes("?") ? path : `${path}/`}`),
+    );
     return () => {
       cancelled = true;
     };

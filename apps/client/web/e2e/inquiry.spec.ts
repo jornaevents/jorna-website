@@ -69,6 +69,32 @@ test.describe("inquiry form", () => {
     });
   });
 
+  test("a venue's own package doesn't ask where: the event is at the venue", async ({ page, api }) => {
+    await loginAs(page, api, mockUser({ email_verified: true }));
+    mockVendor(api, [
+      {
+        ...PACKAGE,
+        name: "Grand Ballroom",
+        category: "venue",
+        location: "35145 Newark Blvd, Newark, CA 94560",
+        price: 4500,
+      },
+    ]);
+    api.post("/vendors/vendor-1/inquiries", SENT);
+
+    await page.goto("inquire/?vendor=vendor-1");
+    await expect(page.getByTestId("inquiry-venue")).toHaveText("At Arjun Kapoor, 35145 Newark Blvd, Newark, CA 94560");
+    await expect(page.getByLabel("City & state")).toHaveCount(0);
+    await page.getByLabel("Event date").fill(DATE);
+    await page.getByLabel("What's the event?").fill("Wedding");
+    await page.getByRole("button", { name: "Send inquiry" }).click();
+
+    await expect(page.getByRole("status")).toContainText("will reply in your messages");
+    const [sent] = api.requestsTo("POST", "/vendors/vendor-1/inquiries");
+    expect(sent.body).not.toHaveProperty("location_kind");
+    expect(sent.body).toMatchObject({ event_type: "Wedding", service_id: "svc-1" });
+  });
+
   test("one of the client's events fills the form, and times go with it when both are given", async ({ page, api }) => {
     await loginAs(page, api, mockUser({ email_verified: true }));
     mockVendor(api);
@@ -175,6 +201,8 @@ test.describe("inquiry form", () => {
     await page.getByRole("button", { name: "Create an account to send" }).click();
 
     await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    // Why they're here (staging walkthrough #15).
+    await expect(page.getByText("Create an account to send your inquiry to Arjun Kapoor.", { exact: false })).toBeVisible();
     await page.getByLabel("Email").fill("priya@example.com");
     await page.getByLabel("First name").fill("Priya");
     await page.getByLabel("Last name").fill("Shah");

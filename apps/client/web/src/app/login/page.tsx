@@ -66,6 +66,8 @@ function LoginInner() {
       window.location.replace(vendorSiteUrl(q.size ? `/login?${q.toString()}` : "/login"));
     }
   }, [forVendor, handOff, next, params]);
+  // Sent here from a vendor's inquiry form: say why (staging walkthrough #15).
+  const inquiryTo = params.get("inquiry")?.trim().slice(0, 80) || null;
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,7 +191,11 @@ function LoginInner() {
         <section className="w-full max-w-[500px] rounded-[20px] border border-(--e-line) bg-(--e-paper)/95 px-5 py-8 text-center shadow-[0_22px_60px_rgba(74,21,38,.1)] sm:px-9">
           <h1 className="e-display text-[32px] sm:text-[36px]">{isGoogleSignup ? "Finish signing up" : "Create your account"}</h1>
           <p className="mt-2 text-[14px] leading-normal text-(--e-muted)">
-            {isGoogleSignup ? "A few details and your Google account is all set." : "A few details and you're planning."}
+            {isGoogleSignup
+              ? "A few details and your Google account is all set."
+              : inquiryTo
+                ? `Create an account to send your inquiry to ${inquiryTo}. What you filled in is kept.`
+                : "A few details and you're planning."}
           </p>
 
           <form onSubmit={submit} className="mt-7 grid gap-4 text-left">
