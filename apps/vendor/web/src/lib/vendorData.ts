@@ -52,9 +52,11 @@ export const myLeads = () => cachedRead(LEADS, listLeads);
 
 export const myConversations = () => cachedRead(CONVERSATIONS, listConversations);
 
-/** The sidebar's Messages badge, which leaves plan chats out. */
-export const unreadDirect = () =>
-  cachedRead("unread:direct", () => getUnreadCount({ includePlanChats: false }));
+/** The sidebar's Messages badge, which leaves plan chats out. `revalidate`
+ *  for its own re-check (a new message comes without any navigation), which
+ *  also keeps the remembered count current for the next page. */
+export const unreadDirect = (revalidate = false) =>
+  cachedRead("unread:direct", () => getUnreadCount({ includePlanChats: false }), revalidate);
 
 export const newBookingsCount = () => cachedRead("new-bookings", getNewBookingsCount);
 

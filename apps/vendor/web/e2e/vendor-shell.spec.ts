@@ -72,6 +72,23 @@ test.describe("vendor sidebar shell", () => {
     await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
   });
 
+  test("the unread badge picks up a new message without leaving the page", async ({ page, api }) => {
+    await page.clock.install();
+    await loginAs(page, api);
+    api.get("/vendors/me", mockVendorDetail());
+    api.get("/conversations", []);
+    api.get("/conversations/unread-count", { unread_count: 0 });
+
+    await page.goto("messages/");
+    const item = sidebar(page).getByRole("link", { name: /Messages/ });
+    await expect(item).toHaveAttribute("aria-current", "page");
+    await expect(item).not.toContainText(/\d/);
+
+    api.get("/conversations/unread-count", { unread_count: 2 });
+    await page.clock.runFor(21_000);
+    await expect(item).toContainText("2");
+  });
+
   test("a client reads Messages under the ordinary header, no sidebar", async ({
     page,
     api,
