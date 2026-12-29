@@ -59,6 +59,11 @@ const ITEMS: SidebarItem[] = [
   { href: "/my-earnings", label: "Earnings", icon: "earnings", match: prefix("/my-earnings") },
 ];
 
+// Admins only (backend DECISIONS #77): the directory listings Jorna keeps.
+const ADMIN_ITEMS: SidebarItem[] = [
+  { href: "/admin/listings", label: "Listings", icon: "leads", match: prefix("/admin") },
+];
+
 const onProfile = prefix("/vendor-profile");
 
 const SETTINGS: SidebarItem = {
@@ -313,7 +318,7 @@ export function VendorSidebar({ children }: { children: React.ReactNode }) {
         Workspace
       </p>
       <nav aria-label="Vendor" className="grid gap-1">
-        {ITEMS.map((item) => (
+        {[...ITEMS, ...(user?.is_admin ? ADMIN_ITEMS : [])].map((item) => (
           <NavLink
             key={item.href}
             item={item}

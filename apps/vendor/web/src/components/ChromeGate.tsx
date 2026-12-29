@@ -24,6 +24,7 @@ const VENDOR_SHELL_PREFIXES = [
   "/leads",
   "/vendor-profile",
   "/settings",
+  "/admin",
 ];
 
 const SHARED_SHELL_PREFIXES = ["/messages", "/conversation"];

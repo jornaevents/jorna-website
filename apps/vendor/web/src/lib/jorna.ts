@@ -1658,3 +1658,205 @@ export function checkInWithToken(
     auth: false,
   });
 }
+
+// ── Admin: directory listings (backend DECISIONS #77) ─────────────────
+// Vendors Jorna lists from public information before they join. Admin
+// accounts only; the backend answers 403 to anyone else.
+
+export interface ListingSource {
+  field: string;
+  url: string;
+  checked_on?: string | null;
+}
+
+export interface Listing {
+  vendor_id: string;
+  listing_type: "directory";
+  business_name: string | null;
+  bio: string | null;
+  specialties: string[];
+  city: string | null;
+  state: string | null;
+  address: StreetAddress | null;
+  latitude: number | null;
+  longitude: number | null;
+  travel_radius_miles: number | null;
+  public_phone: string | null;
+  public_email: string | null;
+  website_url: string | null;
+  instagram_username: string | null;
+  metro: string | null;
+  hidden: boolean;
+  admin_notes: string | null;
+  info_checked_on: string | null;
+  sources: ListingSource[];
+  /** check_pin, needs_town, possible_duplicate:<vendor_id>, instagram_taken,
+   *  and the research batch's own notes. */
+  review_flags: string[];
+  package_count: number;
+  packages?: ServiceItem[];
+  // In the list only (backend 0108).
+  views_30d?: number;
+  contacts_30d?: number;
+  views_total?: number;
+  contacts_total?: number;
+  open_owner_requests?: number;
+}
+
+export type ListingFields = Partial<
+  Pick<
+    Listing,
+    | "business_name"
+    | "bio"
+    | "city"
+    | "state"
+    | "latitude"
+    | "longitude"
+    | "travel_radius_miles"
+    | "public_phone"
+    | "public_email"
+    | "website_url"
+    | "instagram_username"
+    | "metro"
+    | "admin_notes"
+    | "info_checked_on"
+  >
+> & { services?: string[]; hidden?: boolean; address?: StreetAddress | null };
+
+export interface ImportReportEntry {
+  vendor_id: string;
+  business_name: string;
+  review_flags: string[];
+  has_pin: boolean;
+  packages: number;
+}
+
+export interface ImportReport {
+  created: ImportReportEntry[];
+  flagged: ImportReportEntry[];
+  skipped: { business_name: string | null; reason: string; vendor_id?: string }[];
+}
+
+export interface TypicalPrice {
+  metro: string;
+  service_key: string;
+  service_label?: string | null;
+  price_unit: string;
+  low: number;
+  high: number;
+  note?: string | null;
+  updated_at?: string | null;
+}
+
+export interface OwnerRequest {
+  request_id: string;
+  vendor_id: string;
+  business_name: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  action: "claim" | "remove";
+  message: string | null;
+  created_at: string | null;
+  handled_at: string | null;
+}
+
+export interface ListingStats {
+  views: number;
+  contacts: number;
+  clients: number;
+  contacts_with_event: number;
+  monthly: { month: string; views: number; contacts: number }[];
+  taps: Record<"call" | "text" | "email" | "website" | "instagram", number>;
+  by_event_type: Record<string, number>;
+  by_event_month: Record<string, number>;
+  by_guest_count: Record<string, number>;
+  by_budget: Record<string, number>;
+}
+
+export type PriceSource = "vendor" | "published" | "typical" | "on_request";
+
+export function listListings(): Promise<Listing[]> {
+  return apiFetch<Listing[]>("/admin/listings");
+}
+
+export function getListing(vendorId: string): Promise<Listing> {
+  return apiFetch<Listing>(`/admin/listings/${vendorId}`);
+}
+
+export function createListing(fields: ListingFields & { business_name: string }): Promise<Listing> {
+  return apiFetch<Listing>("/admin/listings", { method: "POST", body: fields });
+}
+
+export function updateListing(vendorId: string, fields: ListingFields): Promise<Listing> {
+  return apiFetch<Listing>(`/admin/listings/${vendorId}`, { method: "PATCH", body: fields });
+}
+
+export function deleteListing(vendorId: string): Promise<void> {
+  return apiFetch<void>(`/admin/listings/${vendorId}`, { method: "DELETE" });
+}
+
+export function approveListing(vendorId: string): Promise<Listing> {
+  return apiFetch<Listing>(`/admin/listings/${vendorId}/approve`, { method: "POST" });
+}
+
+/** The research batch file, as it is: the backend validates it. */
+export function importListings(batch: unknown): Promise<ImportReport> {
+  return apiFetch<ImportReport>("/admin/listings/import", { method: "POST", body: batch });
+}
+
+export function listingStats(vendorId: string): Promise<ListingStats> {
+  return apiFetch<ListingStats>(`/admin/listings/${vendorId}/stats`);
+}
+
+export function createListingPackage(
+  vendorId: string,
+  input: ServiceInput & { price_source?: PriceSource; price_checked_on?: string | null },
+): Promise<ServiceItem> {
+  return apiFetch<ServiceItem>(`/admin/listings/${vendorId}/packages`, { method: "POST", body: input });
+}
+
+export function updateListingPackage(
+  serviceId: string,
+  updates: Partial<ServiceInput> & { price_source?: PriceSource; price_checked_on?: string | null },
+): Promise<ServiceItem> {
+  return apiFetch<ServiceItem>(`/admin/packages/${serviceId}`, { method: "PATCH", body: updates });
+}
+
+export function deleteListingPackage(serviceId: string): Promise<void> {
+  return apiFetch<void>(`/admin/packages/${serviceId}`, { method: "DELETE" });
+}
+
+export function listTypicalPrices(): Promise<TypicalPrice[]> {
+  return apiFetch<TypicalPrice[]>("/admin/typical-prices");
+}
+
+/** low and high both null clears the range. */
+export function setTypicalPrice(input: {
+  metro: string;
+  service_key: string;
+  low: number | null;
+  high: number | null;
+  price_unit?: string;
+  note?: string | null;
+}): Promise<TypicalPrice & { packages_repriced: number }> {
+  return apiFetch(`/admin/typical-prices`, { method: "PUT", body: input });
+}
+
+export function listOwnerRequests(open = true): Promise<OwnerRequest[]> {
+  return apiFetch<OwnerRequest[]>(`/admin/owner-requests${query({ open: String(open) })}`);
+}
+
+export function markOwnerRequest(requestId: string, handled = true): Promise<OwnerRequest> {
+  return apiFetch<OwnerRequest>(`/admin/owner-requests/${requestId}`, { method: "PATCH", body: { handled } });
+}
+
+export interface PublishedPrices {
+  metro: string | null;
+  service_key: string | null;
+  prices: { price: number; price_unit: string | null; checked_on: string | null; business_name: string | null }[];
+}
+
+export function listPublishedPrices(): Promise<PublishedPrices[]> {
+  return apiFetch<PublishedPrices[]>("/admin/typical-prices/published");
+}
