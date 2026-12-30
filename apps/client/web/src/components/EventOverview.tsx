@@ -6,6 +6,7 @@ import { useTaxonomy } from "@jorna/shared/lib/taxonomy";
 import { ApiError } from "@jorna/shared/lib/api";
 import { Badge } from "@/components/kit";
 import { Drawer } from "@/components/Drawer";
+import { OutsideBookingForm } from "@/components/OutsideBookingForm";
 import { EVENT_STAGES, eventVendorAction, eventVendorActions, eventVendorCategory, eventVendorPrice } from "@/lib/eventVendors";
 import { updateEvent } from "@/lib/jorna";
 import { CATEGORY_LABELS, type EventItem, type EventVendor, type EventVendorStage, type EventVendors } from "@/lib/types";
@@ -64,14 +65,17 @@ function AddCategory({ event, vendors, onClose, onSaved }: {
   );
 }
 
-export function EventOverview({ event, data, onOpen, onEventUpdated }: {
+export function EventOverview({ event, data, onOpen, onEventUpdated, onVendorsChanged }: {
   event: EventItem;
   data: EventVendors;
   onOpen: (vendor: EventVendor) => void;
   onEventUpdated: (event: EventItem) => void;
+  /** After a vendor booked elsewhere is added. */
+  onVendorsChanged: () => void | Promise<void>;
 }) {
   const [filter, setFilter] = useState<EventVendorStage | "all">("all");
   const [adding, setAdding] = useState(false);
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
   const { vendors, open_categories: openCategories } = data;
   const actions = eventVendorActions(vendors);
   const filtered = vendors.filter((vendor) => filter === "all" || vendor.stage === filter)
@@ -129,7 +133,7 @@ export function EventOverview({ event, data, onOpen, onEventUpdated }: {
                       <strong className="truncate text-sm text-ink">{vendor.vendor_name ?? "Vendor"}</strong>
                       {vendor.service_name ? <span className="truncate text-xs text-ink-soft">{vendor.service_name}</span> : null}
                     </span>
-                    <Badge tone={stage.tone}>{stage.label}</Badge>
+                    <Badge tone={stage.tone}>{vendor.label || stage.label}</Badge>
                     <span className="text-right text-xs font-semibold tabular-nums text-ink sm:text-sm">{eventVendorPrice(vendor)}</span>
                     <span aria-hidden="true" className="hidden text-ink-soft sm:block">›</span>
                   </button>
@@ -155,7 +159,10 @@ export function EventOverview({ event, data, onOpen, onEventUpdated }: {
                     <p className="text-sm font-semibold text-ink">{eventVendorCategory(category)}</p>
                     <p className="text-xs text-ink-soft">No vendor yet</p>
                   </div>
-                  <LinkButton size="md" variant="ghost" href={`/marketplace?${serviceKeys.has(category) ? "service" : "category"}=${encodeURIComponent(category)}&event=${encodeURIComponent(event.event_id)}`}>Find a vendor</LinkButton>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" size="md" variant="quiet" onClick={() => setElsewhere(category)}>Booked elsewhere</Button>
+                    <LinkButton size="md" variant="ghost" href={`/marketplace?${serviceKeys.has(category) ? "service" : "category"}=${encodeURIComponent(category)}&event=${encodeURIComponent(event.event_id)}`}>Find a vendor</LinkButton>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -169,6 +176,17 @@ export function EventOverview({ event, data, onOpen, onEventUpdated }: {
         setAdding(false);
         onEventUpdated(updated);
       }} /> : null}
+      {elsewhere ? (
+        <Drawer label="Add a vendor you booked elsewhere" onClose={() => setElsewhere(null)}>
+          <p className="eyebrow">{eventVendorCategory(elsewhere)}</p>
+          <h2 className={`${heading} mt-2`}>Add a vendor you booked elsewhere</h2>
+          <p className="mt-1 text-sm text-ink-soft">It shows as booked here and counts toward your budget.</p>
+          <div className="mt-4">
+            <OutsideBookingForm eventId={event.event_id} category={elsewhere} onCancel={() => setElsewhere(null)}
+              onSaved={async () => { setElsewhere(null); await onVendorsChanged(); }} />
+          </div>
+        </Drawer>
+      ) : null}
     </div>
   );
 }

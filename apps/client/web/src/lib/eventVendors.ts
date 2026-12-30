@@ -15,7 +15,14 @@ export function eventVendorCategory(key: string) {
 }
 
 export function eventVendorPrice(vendor: EventVendor) {
-  const { amount_cents: total, rate_cents: rate, unit } = vendor.price;
+  const { amount_cents: total, rate_cents: rate, unit, source, low, high } = vendor.price;
+  // A directory listing's price is the area's typical range, or none at all
+  // (backend DECISIONS #77): never shown as the vendor's own figure.
+  if (source === "on_request") return "Price on request";
+  if (source === "typical" && low != null && high != null) {
+    return `Typical $${Math.round(low).toLocaleString()} to $${Math.round(high).toLocaleString()}`;
+  }
+  if (source === "outside" && total == null) return "Booked outside Jorna";
   if (total != null) return centsMoney(total);
   return rate != null ? `${centsMoney(rate)}${unit ? ` ${priceUnitLabel(unit)}` : ""}` : "Price to be agreed";
 }
@@ -25,6 +32,8 @@ export function eventVendorAction(vendor: EventVendor, action: EventVendorAction
   switch (action.kind) {
     case "send_inquiry":
       return { label: "Send inquiry", title: `Get in touch with ${name}`, detail: vendor.service_name };
+    case "contact":
+      return { label: "Contact", title: `Contact ${name} directly`, detail: "They aren't taking inquiries on Jorna yet." };
     case "reply":
       return { label: "Reply", title: `${name} replied to your inquiry`, detail: action.received_at ? shortDate(action.received_at.slice(0, 10)) : null };
     case "review_contract":
@@ -56,7 +65,8 @@ export function eventVendorActions(vendors: EventVendor[]) {
       case "review_contract":
       case "review_changes": return [1, action.due_at ?? "9999"];
       case "reply": return [2, action.received_at ?? "9999"];
-      case "send_inquiry": return [3, ""];
+      case "send_inquiry":
+      case "contact": return [3, ""];
     }
   }
   return vendors.flatMap((vendor) => vendor.next_action ? [{ vendor, action: vendor.next_action }] : [])

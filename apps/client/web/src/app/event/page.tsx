@@ -163,7 +163,7 @@ function Workspace({ eventId, tab }: { eventId: string; tab: string }) {
           ) : null}
           {isOverview && vendors ? (
             <EventOverview event={event} data={vendors} onOpen={(row) => setOpenVendor(row.id)}
-              onEventUpdated={(updated) => { setEvent(updated); void loadVendors(); }} />
+              onEventUpdated={(updated) => { setEvent(updated); void loadVendors(); }} onVendorsChanged={loadVendors} />
           ) : null}
           {tab === "guests" ? <GuestListSection eventId={event.event_id} plannedFor={event.guest_count ?? null} /> : null}
           {tab === "budget" && vendors ? <BudgetTab event={event} rows={vendors.vendors} onOpen={setOpenVendor} /> : null}
@@ -176,6 +176,7 @@ function Workspace({ eventId, tab }: { eventId: string; tab: string }) {
 
       {open && !inquiring ? <VendorDrawer key={open.id} row={open} eventId={event.event_id} onClose={() => setOpenVendor(null)} onChanged={loadVendors}
         onInquire={() => {
+          if (!open.vendor_id) return;
           setOpenVendor(null);
           setInquiring({ id: open.vendor_id, name: open.vendor_name ?? "the vendor", serviceId: open.service_id, serviceName: open.service_name });
         }} /> : null}
