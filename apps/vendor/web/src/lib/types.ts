@@ -368,6 +368,14 @@ export interface ServiceItem {
   name: string;
   price: number;
   price_unit?: string | null;
+  /** Where the price came from (backend DECISIONS #77): the vendor's own,
+   *  published on a directory listing's site (checked on price_checked_on),
+   *  the metro's typical range (price is its middle), or on request (price
+   *  is 0 and means nothing). Absent from an older backend: the vendor's. */
+  price_source?: "vendor" | "published" | "typical" | "on_request";
+  price_checked_on?: string | null;
+  price_low?: number | null;
+  price_high?: number | null;
   /** How long the service runs, when the vendor said. Returned by the API all
    *  along; it just had never been declared here. */
   duration_minutes?: number | null;

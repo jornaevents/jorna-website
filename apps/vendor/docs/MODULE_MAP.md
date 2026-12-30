@@ -150,6 +150,16 @@ always "none, verify manually" until a test runner is added.
   `(vendor)/settings/`,
   `web/src/components/ServicesManager.tsx`, `VendorCard.tsx`,
   `VendorSidebar.tsx`, `components/vendor/`, `lib/contractTimeline.ts`.
+- **Admin: directory listings (backend DECISIONS #77):** `(vendor)/admin/listings/page.tsx`
+  — admins only (`user.is_admin`; others go to Overview, and the sidebar link
+  shows only for admins). Import a research batch, review drafts (flags,
+  source links, pin on `components/admin/PinMap.tsx`, a town picker when
+  there's no pin), approve, reject; the list sorted by 30-day contacts with
+  owner requests on top; `?id=` opens `components/admin/ListingEditor.tsx`,
+  which reuses `ServicesManager` through its `api` prop (the admin package
+  endpoints, no photos); `components/admin/TypicalPrices.tsx` sets each
+  metro's ranges beside the prices vendors publish. Calls are the admin
+  section at the end of `lib/jorna.ts`.
 - **Contracts (2026-09, proposals since Phase 2b):**
   - `(vendor)/contracts/page.tsx` — every contract, filterable by whose move
     it is. No list endpoint: it filters `listVendorBookings` to rows with a

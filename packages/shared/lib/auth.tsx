@@ -31,6 +31,8 @@ export interface User extends AccountRole {
   /** The account has proved it reads this email: a code, or a Google
    *  sign-in (backend DECISIONS #44). Absent from an older backend. */
   email_verified?: boolean;
+  /** Can open the admin pages (directory listings, backend DECISIONS #77). */
+  is_admin?: boolean;
 }
 
 /** A token as every tab currently sees it. Storage is the one copy all tabs
