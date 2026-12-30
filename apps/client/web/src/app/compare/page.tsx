@@ -30,6 +30,7 @@ import { useSavedPackages } from "@/lib/savedPackages";
 import { categoryLabel, priceUnitKind, priceUnitLabel } from "@/lib/types";
 import type { SavedPackage } from "@/lib/jorna";
 import { Badge } from "@/components/kit";
+import { cardPrice, priceNote } from "@/lib/listing";
 import { signInUrl } from "@/lib/vendorSite";
 import { CompareSkeleton } from "@/components/Skeletons";
 
@@ -38,7 +39,18 @@ function money(n: number) {
 }
 
 /** "$38 per person", "$2,400 flat"; a package with no unit is priced flat. */
-function price(p: SavedPackage): string {
+function price(p: SavedPackage): ReactNode {
+  const directory = cardPrice(p);
+  if (directory) return directory;
+  const note = priceNote(p);
+  if (note) {
+    return (
+      <span className="grid gap-0.5">
+        <span>{`${money(p.price)} ${priceUnitLabel(p.price_unit) || "flat"}`}</span>
+        <span className="text-xs text-ink-faint">{note.text}</span>
+      </span>
+    );
+  }
   if (!p.price) return "Ask for a quote";
   const unit = priceUnitLabel(p.price_unit);
   return `${money(p.price)} ${unit || "flat"}`;
@@ -50,6 +62,8 @@ function plural(n: number, one: string, many: string) {
 
 /** The package's total for this event, or null when it can't be worked out yet. */
 function total(p: SavedPackage, quantity: Quantity): number | null {
+  // A typical range or "on request" is no price to multiply out.
+  if (cardPrice(p)) return null;
   return p.price ? estimateTotal(p, quantity) : null;
 }
 
@@ -58,7 +72,7 @@ const ROWS: [string, (p: SavedPackage, quantity: Quantity, lowest: number | null
   [
     "Estimated total",
     (p, quantity, lowest) => {
-      if (!p.price) return "—";
+      if (!p.price || cardPrice(p)) return "—";
       const kind = priceUnitKind(p.price_unit);
       const t = total(p, quantity);
       if (t == null) {

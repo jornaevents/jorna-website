@@ -4,6 +4,7 @@ import { vendorName } from "@jorna/shared/lib/vendorName";
 import { useState } from "react";
 import Link from "next/link";
 import { categoryLabel, priceUnitKind, priceUnitLabel, type VendorSearchItem } from "@/lib/types";
+import { cardPrice, searchPriced } from "@/lib/listing";
 import type { Quantity } from "@jorna/shared/lib/pricing";
 import { quantityText } from "@/lib/eventQuantity";
 import { Card } from "@jorna/shared/components/ui";
@@ -125,7 +126,11 @@ export function VendorCard({
               the client compares and what Price sorts by — and the rate stays
               beneath it with what it was multiplied by, so the figure is
               checkable rather than a number from nowhere. */}
-          {price && total ? (
+          {cardPrice(searchPriced(item)) ? (
+            <span className="text-ink">
+              <strong>{cardPrice(searchPriced(item))}</strong>
+            </span>
+          ) : price && total ? (
             <span className="grid text-ink">
               <span>
                 <strong>{total}</strong> <span className="text-ink-soft">est. total</span>

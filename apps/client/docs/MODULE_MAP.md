@@ -111,6 +111,15 @@ always "none, verify manually" until a test runner is added.
   `NegotiationPanel.tsx`,
   `DateChangePanel.tsx`, `DateChangeRequest.tsx`, `ServiceSwapPanel.tsx`.
 - **Depends on:** `lib/jorna.ts`, `lib/types.ts`.
+- **Directory listings (backend DECISIONS #77):** a vendor with
+  `listing_type: "directory"` takes no inquiry or message. Its vendor and
+  package pages show `components/ContactPanel.tsx` instead (website and
+  Instagram open to all; phone and email via `revealContact`, signed in), and
+  `OwnerRequestSheet.tsx` ("Is this your business?"). Price labels
+  ("Typical in this area", "Price on request", "From their website") come
+  from `lib/listing.ts`'s `priceNote`/`cardPrice`, on cards, Compare and
+  Suggest vendors. `lib/useRecordView.ts` counts page views; taps are counted
+  in the panel.
 - **Design context, already built despite the docs' own framing:**
   `MESSAGING_PROPOSAL.md` and `RESCHEDULE_PROPOSAL.md` both open with
   "decisions made; not yet built," but both shipped within a day of being

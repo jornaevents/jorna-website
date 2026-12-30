@@ -20,6 +20,10 @@ import { Card, LinkButton, Stars } from "@jorna/shared/components/ui";
 import { ModerationMenu } from "@/components/ModerationMenu";
 import { AskVendor } from "@/components/AskVendor";
 import { InquiryButton } from "@/components/InquiryButton";
+import { ContactPanel } from "@/components/ContactPanel";
+import { OwnerRequestLink } from "@/components/OwnerRequestSheet";
+import { isDirectory, priceNote } from "@/lib/listing";
+import { useRecordView } from "@/lib/useRecordView";
 import { VendorPageSkeleton } from "@/components/Skeletons";
 
 function money(n: number) {
@@ -72,7 +76,19 @@ function StatTile({ value, label }: { value: React.ReactNode; label: string }) {
   );
 }
 
-function ServiceRow({ service, vendorName, eventId }: { service: ServiceItem; vendorName: string; eventId?: string }) {
+function ServiceRow({
+  service,
+  vendorName,
+  eventId,
+  directory = false,
+}: {
+  service: ServiceItem;
+  vendorName: string;
+  eventId?: string;
+  /** A directory listing takes no inquiry (backend DECISIONS #77). */
+  directory?: boolean;
+}) {
+  const note = priceNote(service);
   const [photoFailed, setPhotoFailed] = useState(false);
   const unit = priceUnitLabel(service.price_unit);
   const first = usableMedia(service.media)[0];
@@ -119,8 +135,13 @@ function ServiceRow({ service, vendorName, eventId }: { service: ServiceItem; ve
               </h3>
             </div>
             <div className="shrink-0 text-right">
-              <p className="serif text-lg text-ink">{money(service.price)}</p>
-              {unit ? <p className="text-xs text-ink-faint">{unit}</p> : null}
+              {note?.replaces ? (
+                <p className="max-w-44 text-sm font-semibold text-ink">{note.text}</p>
+              ) : (
+                <p className="serif text-lg text-ink">{money(service.price)}</p>
+              )}
+              {unit && service.price_source !== "on_request" ? <p className="text-xs text-ink-faint">{unit}</p> : null}
+              {note && !note.replaces ? <p className="text-xs text-ink-faint">{note.text}</p> : null}
             </div>
           </div>
           {/* This listing's own rating, not the vendor's. A vendor strong at one
@@ -153,15 +174,17 @@ function ServiceRow({ service, vendorName, eventId }: { service: ServiceItem; ve
               </span>
             ) : null}
             {/* The inquiry form with this package picked, as on its own page. */}
-            <InquiryButton
-              vendorId={service.vendor_id}
-              vendorName={vendorName}
-              variant="primary"
-              label="Send an inquiry"
-              prefill={{ serviceId: service.service_id }}
-              eventId={eventId}
-              className="relative z-10 ml-auto"
-            />
+            {directory ? null : (
+              <InquiryButton
+                vendorId={service.vendor_id}
+                vendorName={vendorName}
+                variant="primary"
+                label="Send an inquiry"
+                prefill={{ serviceId: service.service_id }}
+                eventId={eventId}
+                className="relative z-10 ml-auto"
+              />
+            )}
           </div>
         </div>
       </div>
@@ -217,6 +240,7 @@ function VendorInner() {
   const vendor = current?.vendor ?? null;
   const services = current?.services ?? [];
   const reviews = current?.reviews ?? [];
+  useRecordView(vendor?.vendor_id, { surface: "vendor_page", eventId });
 
   if (loading) return <VendorPageSkeleton />;
 
@@ -349,10 +373,22 @@ function VendorInner() {
         ) : (
           <div className="mt-4 grid gap-3">
             {services.map((s) => (
-              <ServiceRow key={s.service_id} service={s} vendorName={name || "this vendor"} eventId={eventId} />
+              <ServiceRow
+                key={s.service_id}
+                service={s}
+                vendorName={name || "this vendor"}
+                eventId={eventId}
+                directory={isDirectory(vendor)}
+              />
             ))}
           </div>
         )}
+        {isDirectory(vendor) && services.length > 0 ? (
+          <p className="mt-3 text-sm text-ink-faint">
+            Prices are from {name || "this vendor"}&apos;s website or typical for the area. Confirm with{" "}
+            {name || "them"}.
+          </p>
+        ) : null}
       </section>
 
       {/* Reviews */}
@@ -393,16 +429,25 @@ function VendorInner() {
 
       {!isOwnVendor ? (
         <>
-          <div className="mt-12 rounded-2xl border border-card-edge bg-panel p-6 text-center">
-            <p className="text-ink-soft">
-              Share your plans with this vendor to ask about availability and pricing.
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" eventId={eventId} />
-              {/* A message thread needs an account; signed out, the inquiry is the way in. */}
-              {user ? <AskVendor vendorId={vendor.vendor_id} /> : null}
+          {isDirectory(vendor) ? (
+            <div className="mt-12 rounded-2xl border border-card-edge bg-panel p-6 text-center">
+              <ContactPanel vendor={vendor} vendorName={name || "This vendor"} surface="vendor_page" eventId={eventId} />
+              <div className="mt-4">
+                <OwnerRequestLink vendorId={vendor.vendor_id} vendorName={name || "this vendor"} />
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-12 rounded-2xl border border-card-edge bg-panel p-6 text-center">
+              <p className="text-ink-soft">
+                Share your plans with this vendor to ask about availability and pricing.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <InquiryButton vendorId={vendor.vendor_id} vendorName={name || "this vendor"} variant="primary" eventId={eventId} />
+                {/* A message thread needs an account; signed out, the inquiry is the way in. */}
+                {user ? <AskVendor vendorId={vendor.vendor_id} /> : null}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6">
             <ModerationMenu

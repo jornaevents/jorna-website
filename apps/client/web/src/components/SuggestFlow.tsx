@@ -21,6 +21,7 @@ import { AddressFields } from "@jorna/shared/components/AddressFields";
 import { WordPicker } from "@jorna/shared/components/WordPicker";
 import { Button, LinkButton } from "@jorna/shared/components/ui";
 import { acceptSuggestions, addFunction, getGuestList, getVibeBoard, suggestVendors, updateEvent, updateFunction } from "@/lib/jorna";
+import { priceNote } from "@/lib/listing";
 import { choices, dollarsFromCents, shownPackage, shownTotal, type Swaps } from "@/lib/suggestions";
 import { categoryLabel, type EventFunction, type EventItem, type SuggestedPackage, type SuggestedSlot, type SuggestionPlan, type VibeBoardImage } from "@/lib/types";
 import { Badge } from "@/components/kit";
@@ -515,10 +516,19 @@ function PackageSummary({ pkg }: { pkg: SuggestedPackage }) {
       <h2 className="font-serif text-lg font-bold tracking-[-0.02em] text-ink">{pkg.vendor_name ?? pkg.service_name}</h2>
       <p className="text-sm text-ink-soft">{pkg.service_name}</p>
       <p className="mt-1.5 text-sm">
-        <strong className="text-ink">{pkg.price_cents == null ? "Priced on request" : dollarsFromCents(pkg.price_cents)}</strong>
+        <strong className="text-ink">
+          {priceNote(pkg)?.replaces
+            ? priceNote(pkg)!.text
+            : pkg.price_cents == null
+              ? "Priced on request"
+              : dollarsFromCents(pkg.price_cents)}
+        </strong>
         {pkg.rating > 0 ? <span className="ml-3 text-gold">★ {pkg.rating.toFixed(1)}</span> : null}
         <span className="ml-3 text-ink-faint">{Math.round(pkg.distance_miles)} mi away</span>
       </p>
+      {priceNote(pkg) && !priceNote(pkg)!.replaces ? (
+        <p className="mt-1 text-xs text-ink-faint">{priceNote(pkg)!.text}</p>
+      ) : null}
       {pkg.stretched ? (
         <p className="mt-1 text-xs text-ink-soft">Farther than they usually travel ({Math.round(pkg.usual_radius_miles)} mi) — ask first.</p>
       ) : null}

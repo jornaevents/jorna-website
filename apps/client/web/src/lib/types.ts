@@ -205,6 +205,16 @@ export interface VendorSearchItem {
    *  vendor can be sent a request but not yet paid (see the readiness note
    *  on /vendor). */
   stripe_ready?: boolean | null;
+  /** "directory": a listing Jorna made from public information (backend
+   *  DECISIONS #77). It takes no inquiry or message; clients get its
+   *  contact details instead. Absent from an older backend: "member". */
+  listing_type?: "member" | "directory";
+  /** Where the price came from (backend DECISIONS #77): see lib/listing's
+   *  priceNote. Absent from an older backend: the vendor's own. */
+  price_source?: "vendor" | "published" | "typical" | "on_request";
+  price_checked_on?: string | null;
+  price_low?: number | null;
+  price_high?: number | null;
 }
 
 /** One category, optionally narrowed to a speciality within it — what a
@@ -256,6 +266,14 @@ export interface VendorDetail {
   stripe_ready?: boolean | null;
   venmo_handle?: string | null;
   zelle_contact?: string | null;
+  /** "directory": a listing Jorna made from public information (backend
+   *  DECISIONS #77). It takes no inquiry or message; clients get its
+   *  contact details instead. Absent from an older backend: "member". */
+  listing_type?: "member" | "directory";
+  website_url?: string | null;
+  /** Which contact details a directory listing has, without the values:
+   *  the phone and email come from POST /vendors/{id}/contact, signed in. */
+  contact_available?: { phone: boolean; email: boolean; website: boolean; instagram: boolean };
 }
 
 export interface MediaItem {
@@ -286,6 +304,16 @@ export interface AddOn {
 }
 
 export interface ServiceItem {
+  /** Where the price came from (backend DECISIONS #77): see lib/listing's
+   *  priceNote. Absent from an older backend: the vendor's own. */
+  price_source?: "vendor" | "published" | "typical" | "on_request";
+  price_checked_on?: string | null;
+  price_low?: number | null;
+  price_high?: number | null;
+  /** "directory": a listing Jorna made from public information (backend
+   *  DECISIONS #77). It takes no inquiry or message; clients get its
+   *  contact details instead. Absent from an older backend: "member". */
+  listing_type?: "member" | "directory";
   /** Hours the base price covers, when it's time-bound (backend 0063). */
   included_hours?: number | null;
   inclusions?: string[];
@@ -1583,6 +1611,12 @@ export interface SuggestedPackage {
   usual_radius_miles: number;
   /** Already added to this event — offered first. */
   on_event: boolean;
+  /** Directory listings (backend DECISIONS #77); see lib/listing. */
+  price_source?: "vendor" | "published" | "typical" | "on_request";
+  price_checked_on?: string | null;
+  price_low?: number | null;
+  price_high?: number | null;
+  listing_type?: "member" | "directory";
 }
 
 export interface SuggestedSlot {
