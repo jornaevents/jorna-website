@@ -103,6 +103,25 @@ function packageErrors(form: FormState, isVenue: boolean) {
   return errors;
 }
 
+/** Where packages are read and written. The vendor's own by default; the
+ *  admin Listings page passes the directory-listing endpoints, which take
+ *  no photos (photos only with the vendor's permission, DECISIONS #77). */
+export interface PackageApi {
+  list: (vendorId: string) => Promise<ServiceItem[]>;
+  create: (input: ServiceInput) => Promise<ServiceItem>;
+  update: (serviceId: string, updates: Partial<ServiceInput>) => Promise<unknown>;
+  remove: (serviceId: string) => Promise<void>;
+  media: boolean;
+}
+
+const OWN_PACKAGES: PackageApi = {
+  list: (vendorId) => listMyServices(vendorId).then((r) => r.items),
+  create: createService,
+  update: updateService,
+  remove: deleteService,
+  media: true,
+};
+
 export function ServicesManager({
   vendor,
   categories,
@@ -110,8 +129,11 @@ export function ServicesManager({
   autoStartNew = false,
   onServiceAdded,
   onServicesChange,
+  api = OWN_PACKAGES,
   ref,
 }: {
+  /** Defaults to the vendor's own packages. */
+  api?: PackageApi;
   vendor: VendorDetail;
   categories: TaxonomyCategory[];
   /** Fetched by the page in its own pass, so this doesn't add a request. */
@@ -210,10 +232,10 @@ export function ServicesManager({
   // The owner's list, hidden and archived packages included — the public
   // list only has active ones.
   async function refresh(): Promise<ServiceItem[]> {
-    const res = await listMyServices(vendor.vendor_id);
-    setServices(res.items);
-    onServicesChange?.(res.items);
-    return res.items;
+    const items = await api.list(vendor.vendor_id);
+    setServices(items);
+    onServicesChange?.(items);
+    return items;
   }
 
   // A package from before services (no service_key) still reads its category.
@@ -395,7 +417,7 @@ export function ServicesManager({
       }
       const creating = editing === "new";
       if (creating) {
-        const created = await createService(payload);
+        const created = await api.create(payload);
         if (newPhotos.length) {
           try {
             await uploadServiceImages(created.service_id, newPhotos);
@@ -417,7 +439,7 @@ export function ServicesManager({
           }
         }
       } else if (editing) {
-        await updateService(editing, payload);
+        await api.update(editing, payload);
       }
       await refresh();
       setNewPhotos([]);
@@ -437,7 +459,7 @@ export function ServicesManager({
   async function remove(serviceId: string) {
     setBusy(true);
     try {
-      await deleteService(serviceId);
+      await api.remove(serviceId);
       const items = await refresh();
       setConfirmDelete(null);
       // The backend archives instead of deleting a package any booking uses.
@@ -457,7 +479,7 @@ export function ServicesManager({
     setError(null);
     setNotice(null);
     try {
-      await updateService(s.service_id, { status });
+      await api.update(s.service_id, { status });
       await refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't update that package.");
@@ -481,7 +503,7 @@ export function ServicesManager({
         list
           .map((x, i) => ({ x, i }))
           .filter(({ x, i }) => x.sort_order !== i)
-          .map(({ x, i }) => updateService(x.service_id, { sort_order: i })),
+          .map(({ x, i }) => api.update(x.service_id, { sort_order: i })),
       );
       await refresh();
     } catch (err) {
@@ -737,7 +759,7 @@ export function ServicesManager({
               />
             ) : null}
 
-            {editing === "new" ? (
+            {editing === "new" && api.media ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <p className="mb-1.5 text-sm font-medium text-ink-soft">Photos</p>
@@ -1185,7 +1207,7 @@ export function ServicesManager({
                 </div>
 
                 {/* Photos & videos */}
-                <div className="mt-3 flex flex-wrap items-center gap-3">
+                <div className={api.media ? "mt-3 flex flex-wrap items-center gap-3" : "hidden"}>
                   {usableMedia(s.media).map((item: MediaItem) => {
                     // A video's file can't go in an <img> — its server-generated
                     // poster frame stands in for it here.
