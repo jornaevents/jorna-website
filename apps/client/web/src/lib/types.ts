@@ -1279,18 +1279,36 @@ export type EventVendorAction =
   | { kind: "send_inquiry"; booking_id: string }
   | { kind: "reply"; conversation_id: string; received_at: string | null }
   | { kind: "review_contract" | "review_changes"; booking_id: string; due_at: string | null }
-  | { kind: "pay"; booking_id: string; installment_id: string | null; amount_cents: number; due_on: string };
+  | { kind: "pay"; booking_id: string; installment_id: string | null; amount_cents: number; due_on: string }
+  /** A directory listing: reach them directly (backend DECISIONS #77). */
+  | { kind: "contact"; vendor_id: string };
 
 export interface EventVendor {
   id: string;
-  vendor_id: string;
+  /** Null for a vendor the client booked elsewhere and only named. */
+  vendor_id: string | null;
   vendor_name: string | null;
+  /** "outside": a name-only vendor booked elsewhere (backend DECISIONS #77). */
+  listing_type?: "member" | "directory" | "outside";
   category: string;
   service_id: string | null;
   service_name: string | null;
   stage: EventVendorStage;
-  source: "plan_pick" | "lead" | "booking";
-  price: { amount_cents: number | null; rate_cents: number | null; unit: string | null };
+  /** "contacted": a directory listing the client got the details of for this
+   *  event; "outside": one they marked as booked outside Jorna. */
+  source: "plan_pick" | "lead" | "booking" | "contacted" | "outside";
+  /** Shown in place of the stage's own name ("Contacted"). */
+  label?: string | null;
+  outside_booking_id?: string | null;
+  note?: string | null;
+  price: {
+    amount_cents: number | null;
+    rate_cents: number | null;
+    unit: string | null;
+    source?: "vendor" | "published" | "typical" | "on_request" | "outside";
+    low?: number | null;
+    high?: number | null;
+  };
   currency: string;
   booking_id: string | null;
   lead_id: string | null;

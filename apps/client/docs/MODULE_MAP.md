@@ -120,6 +120,11 @@ always "none, verify manually" until a test runner is added.
   from `lib/listing.ts`'s `priceNote`/`cardPrice`, on cards, Compare and
   Suggest vendors. `lib/useRecordView.ts` counts page views; taps are counted
   in the panel.
+  On the event board, a contacted listing is "Contacted" (the row's `label`)
+  with a Contact action that opens the panel in `VendorDrawer.tsx`; Mark as
+  booked and an open slot's "Booked elsewhere" use
+  `components/OutsideBookingForm.tsx`, and `BudgetTab.tsx` counts those as
+  "Booked outside Jorna".
 - **Design context, already built despite the docs' own framing:**
   `MESSAGING_PROPOSAL.md` and `RESCHEDULE_PROPOSAL.md` both open with
   "decisions made; not yet built," but both shipped within a day of being

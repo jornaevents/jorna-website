@@ -9,7 +9,9 @@ import { Button, LinkButton } from "@jorna/shared/components/ui";
 import { Drawer } from "@/components/Drawer";
 import { PaymentSchedule } from "@/components/PaymentSchedule";
 import { ServiceSwapPanel } from "@/components/ServiceSwapPanel";
-import { cancelBooking, getBundle, getMyBooking, markContractDepositSent, markInstallmentSent, openBookingThread, proposeDetail, removeBookingFromBundle, sendConversationMessage } from "@/lib/jorna";
+import { ContactPanel } from "@/components/ContactPanel";
+import { OutsideBookingForm } from "@/components/OutsideBookingForm";
+import { cancelBooking, removeOutsideBooking, getBundle, getMyBooking, markContractDepositSent, markInstallmentSent, openBookingThread, proposeDetail, removeBookingFromBundle, sendConversationMessage } from "@/lib/jorna";
 import { centsMoney, contractInChatPath, paymentRows, shortDate, utcToday } from "@/lib/contract";
 import { EVENT_STAGES, eventVendorAction, eventVendorCategory, eventVendorPrice } from "@/lib/eventVendors";
 import type { BundleBooking, EventVendor, Installment } from "@/lib/types";
@@ -26,7 +28,7 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  const [panel, setPanel] = useState<"date" | "remove" | null>(null);
+  const [panel, setPanel] = useState<"date" | "remove" | "booked" | null>(null);
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
   const [swap, setSwap] = useState<{ booking: BundleBooking; eventName: string; bundleId: string } | null>(null);
@@ -44,6 +46,10 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
     .filter((item) => item.marked_paid_at || item.confirmed_at)
     .reduce((sum, item) => sum + item.amount_cents, 0);
   const legacyDeposit = action?.kind === "pay" && !action.installment_id ? action : null;
+  // Directory listings and vendors booked elsewhere have no contract or
+  // payments on Jorna (backend DECISIONS #77).
+  const outside = row.source === "outside" && row.outside_booking_id ? row.outside_booking_id : null;
+  const directory = row.listing_type === "directory" || row.listing_type === "outside";
 
   async function run(key: string, work: () => Promise<void>) {
     if (busy) return;
@@ -106,6 +112,10 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
             <p className="mt-2 text-sm font-semibold text-ink">{eventVendorAction(row, action).title}</p>
             <div className="mt-3">
               {action.kind === "send_inquiry" ? <Button onClick={onInquire}>Send inquiry</Button> : null}
+              {action.kind === "contact" ? (
+                <ContactPanel compact vendor={{ vendor_id: action.vendor_id }} vendorName={vendor} surface="event_board"
+                  eventId={eventId} serviceId={row.service_id} />
+              ) : null}
               {action.kind === "reply" ? <LinkButton href={`/messages?c=${encodeURIComponent(action.conversation_id)}`}>Reply</LinkButton> : null}
               {action.kind === "review_contract" || action.kind === "review_changes" ? (
                 <LinkButton href={contractInChatPath(action.booking_id)}>{eventVendorAction(row, action).label}</LinkButton>
@@ -117,7 +127,8 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
           </>
         ) : (
           <p className="mt-2 text-sm text-ink-soft">{
-            row.stage === "booked" ? "This vendor is booked for your event."
+            outside ? "You booked this vendor outside Jorna."
+              : row.stage === "booked" ? "This vendor is booked for your event."
               : row.contract_status === "awaiting_vendor" ? "You signed. Your vendor still needs to sign."
               : row.contract_status === "expired" ? "The offer expired. Ask your vendor to resend it."
               : row.stage === "negotiation" ? "Waiting on your vendor."
@@ -126,8 +137,49 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
         )}
       </section>
 
+      {outside && row.note ? <p className="mt-4 whitespace-pre-line rounded-xl bg-panel p-3 text-sm text-ink-soft">{row.note}</p> : null}
+      {directory && !outside && row.vendor_id ? (
+        panel === "booked" ? (
+          <div className="mt-4 rounded-xl border border-line bg-card p-4">
+            <h3 className="text-sm font-bold text-ink">Mark {vendor} as booked</h3>
+            <p className="mt-1 text-xs text-ink-soft">For a vendor you booked directly. It moves to Booked and counts toward your budget.</p>
+            <div className="mt-3">
+              <OutsideBookingForm eventId={eventId} category={row.category} vendorId={row.vendor_id}
+                onCancel={() => setPanel(null)} onSaved={async () => { onClose(); await onChanged(); }} />
+            </div>
+          </div>
+        ) : (
+          <Button className="mt-4" size="md" variant="ghost" onClick={() => setPanel("booked")}>Mark as booked</Button>
+        )
+      ) : null}
+      {outside ? (
+        panel === "booked" ? (
+          <div className="mt-4 rounded-xl border border-line bg-card p-4">
+            <OutsideBookingForm eventId={eventId} category={row.category}
+              existing={{ id: outside, priceCents: row.price.amount_cents, note: row.note ?? null }}
+              onCancel={() => setPanel(null)} onSaved={async () => { onClose(); await onChanged(); }} />
+          </div>
+        ) : panel === "remove" ? (
+          <div className="mt-4 grid gap-2 rounded-xl bg-panel p-3 text-sm">
+            <p>Take {vendor} off this event? Nothing is sent to them.</p>
+            <div className="flex gap-2">
+              <Button size="md" disabled={Boolean(busy)} onClick={() => void run("remove", async () => {
+                await removeOutsideBooking(eventId, outside);
+                onClose();
+                await onChanged();
+              })}>Remove</Button>
+              <Button size="md" variant="ghost" onClick={() => setPanel(null)}>Keep</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
+            <button type="button" className="text-gold hover:underline" onClick={() => setPanel("booked")}>Edit price or note</button>
+            <button type="button" className="text-maroon hover:underline dark:text-gold" onClick={() => setPanel("remove")}>Remove from event</button>
+          </div>
+        )
+      ) : null}
       {contractPath ? <Link href={contractPath} className="mt-4 inline-block text-sm font-semibold text-gold hover:underline">View contract</Link> : null}
-      <section id="vendor-payments" aria-label="Payment schedule" className="mt-5">
+      {directory ? null : <section id="vendor-payments" aria-label="Payment schedule" className="mt-5">
         <h3 className="text-sm font-bold text-ink">Payment schedule</h3>
         {schedule.length ? (
           <div className="mt-2">
@@ -156,7 +208,7 @@ export function VendorDrawer({ row, eventId, onClose, onChanged, onInquire }: {
             {row.payment_methods.zelle ? <div className="flex justify-between gap-3"><dt>Zelle</dt><dd className="break-all font-semibold">{row.payment_methods.zelle}</dd></div> : null}
           </dl>
         ) : null}
-      </section>
+      </section>}
 
       <div className="mt-6 grid gap-2 border-t border-line pt-4 text-left text-sm font-semibold">
         {chatPath ? <Link href={chatPath} className="text-gold hover:underline">Open chat</Link> :

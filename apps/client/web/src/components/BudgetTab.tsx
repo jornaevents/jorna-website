@@ -40,11 +40,17 @@ export function BudgetTab({ event, rows, onOpen }: { event: EventItem; rows: Eve
   const pending = rows.filter((row) => row.stage === "negotiation" && ["sent", "viewed", "awaiting_vendor"].includes(row.contract_status ?? ""));
   const pendingCents = pending.reduce((sum, row) => sum + (row.price.amount_cents ?? 0), 0);
   const budgetCents = event.budget == null ? null : Math.round(event.budget * 100);
-  const over = budgetCents != null && signed > budgetCents;
+  // Vendors booked outside Jorna have no contract here, but their price is
+  // still spent (backend DECISIONS #77).
+  const outside = rows.filter((row) => row.source === "outside");
+  const outsideCents = outside.reduce((sum, row) => sum + (row.price.amount_cents ?? 0), 0);
+  const committed = signed + outsideCents;
+  const over = budgetCents != null && committed > budgetCents;
 
   const figures: [string, string][] = [
     ["Event budget", budgetCents != null ? centsMoney(budgetCents) : "Not set"],
     ["Signed contracts", centsMoney(signed)],
+    ...(outside.length ? [["Booked outside Jorna", centsMoney(outsideCents)] as [string, string]] : []),
     ["Paid", centsMoney(paid)],
     ["Still to pay", centsMoney(owed)],
   ];
@@ -55,7 +61,7 @@ export function BudgetTab({ event, rows, onOpen }: { event: EventItem; rows: Eve
       <h2 className="mt-2 font-serif text-xl font-bold tracking-[-0.02em] text-ink">Where the money stands</h2>
       <p className="mt-1 text-sm text-ink-soft">Payments go straight to each vendor. Jorna keeps track of them.</p>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className={`mt-5 grid grid-cols-2 gap-3 ${figures.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {figures.map(([label, value]) => (
           <div key={label} className="rounded-[14px] border border-line bg-card p-4">
             <dt className="text-[0.75rem] font-semibold text-ink-soft">{label}</dt>
@@ -65,7 +71,7 @@ export function BudgetTab({ event, rows, onOpen }: { event: EventItem; rows: Eve
       </dl>
       {over ? (
         <p className="mt-3 text-sm text-maroon">
-          Signed contracts are {centsMoney(signed - budgetCents!)} over your budget.
+          {outside.length ? "Your vendors are" : "Signed contracts are"} {centsMoney(committed - budgetCents!)} over your budget.
         </p>
       ) : null}
       {pending.length > 0 ? (

@@ -1460,3 +1460,35 @@ export function sendOwnerRequest(
 ): Promise<{ received: boolean }> {
   return apiFetch(`/listings/${vendorId}/owner-requests`, { method: "POST", body: input, auth: false });
 }
+
+// ── Vendors booked outside Jorna (backend DECISIONS #77) ──────────────
+
+export interface OutsideBooking {
+  outside_booking_id: string;
+  event_id: string;
+  vendor_id: string | null;
+  vendor_name: string | null;
+  service_key: string;
+  price_cents: number | null;
+  note: string | null;
+}
+
+/** A directory listing (vendor_id) or a vendor only named (vendor_name). */
+export function addOutsideBooking(
+  eventId: string,
+  input: { vendor_id?: string | null; vendor_name?: string | null; service_key?: string | null; price_cents?: number | null; note?: string | null },
+): Promise<OutsideBooking> {
+  return apiFetch<OutsideBooking>(`/events/${eventId}/outside-bookings`, { method: "POST", body: input });
+}
+
+export function updateOutsideBooking(
+  eventId: string,
+  id: string,
+  input: { price_cents?: number | null; note?: string | null; vendor_name?: string | null },
+): Promise<OutsideBooking> {
+  return apiFetch<OutsideBooking>(`/events/${eventId}/outside-bookings/${id}`, { method: "PATCH", body: input });
+}
+
+export function removeOutsideBooking(eventId: string, id: string): Promise<void> {
+  return apiFetch<void>(`/events/${eventId}/outside-bookings/${id}`, { method: "DELETE" });
+}
