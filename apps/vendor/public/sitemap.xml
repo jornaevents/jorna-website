@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public pages for search engines. The city and service pages come from
+     web/src/lib/directoryPages.ts: add a metro or service there and here. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://jornaevents.com/</loc></url>
+  <url><loc>https://jornaevents.com/app/for-clients/</loc></url>
+  <url><loc>https://jornaevents.com/app/for-vendors/</loc></url>
+  <url><loc>https://jornaevents.com/app/how-it-works/</loc></url>
+  <url><loc>https://jornaevents.com/help/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/venues/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/caterers/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/photographers/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/decorators/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/djs/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/new-jersey/henna-artists/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/venues/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/caterers/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/photographers/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/decorators/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/djs/</loc></url>
+  <url><loc>https://jornaevents.com/app/vendors/bay-area/henna-artists/</loc></url>
+</urlset>
