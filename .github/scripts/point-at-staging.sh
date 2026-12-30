@@ -5,7 +5,8 @@
 #      jornaevents.com since 2026-10-29; on staging those must reach staging.
 #      The rewritten rules use 302, so a browser doesn't cache a staging
 #      redirect the way it caches a 301.
-#   2. Fails if a production web or API address is still anywhere in the
+#   2. Drops the sitemap and blocks crawlers (robots.txt).
+#   3. Fails if a production web or API address is still anywhere in the
 #      built site, except canonical/og:url tags (metadata for search engines,
 #      never followed by the browser) and _headers (the committed CSP; staging
 #      builds only add to it). The cross-app links come from
@@ -25,6 +26,14 @@ if [ -f "$redirects" ]; then
     -e "/pages\.dev/ s#[[:space:]]301\$# 302#" \
     "$redirects"
   rm -f "$redirects.bak"
+fi
+
+# Staging and previews are not for search engines: no sitemap (it lists the
+# production pages, and only production should be indexed), and a robots.txt
+# that turns crawlers away.
+if [ -f public/robots.txt ]; then
+  rm -f public/sitemap.xml
+  printf 'User-agent: *\nDisallow: /\n' > public/robots.txt
 fi
 
 prod='https?://((www|book)\.)?jornaevents\.com|desiconnect-production\.up\.railway\.app'

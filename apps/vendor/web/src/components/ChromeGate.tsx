@@ -37,7 +37,8 @@ const LANDING_PATHS = ["/", "/home", "/for-clients", "/for-vendors", "/get-start
 
 export function isLandingPath(pathname: string | null): boolean {
   const path = pathname && pathname !== "/" ? pathname.replace(/\/$/, "") : pathname;
-  return LANDING_PATHS.includes(path ?? "");
+  // The city and service pages (app/vendors) are landing pages too.
+  return LANDING_PATHS.includes(path ?? "") || path === "/vendors" || !!path?.startsWith("/vendors/");
 }
 
 const under = (prefixes: string[], pathname: string | null) =>
