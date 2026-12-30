@@ -27,6 +27,10 @@ import {
 import { Avatar, Card, LinkButton, Stars } from "@jorna/shared/components/ui";
 import { AskVendor } from "@/components/AskVendor";
 import { InquiryButton } from "@/components/InquiryButton";
+import { ContactPanel } from "@/components/ContactPanel";
+import { OwnerRequestLink } from "@/components/OwnerRequestSheet";
+import { isDirectory, priceNote } from "@/lib/listing";
+import { useRecordView } from "@/lib/useRecordView";
 import { VendorPageSkeleton } from "@/components/Skeletons";
 
 function money(n: number) {
@@ -251,7 +255,17 @@ function Stepper({
  * Nothing here is booked or saved. The real quantity is set on the request
  * form, and the backend recomputes before anyone is charged.
  */
-function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: string }) {
+function PricePanel({
+  service,
+  vendor,
+  eventId,
+}: {
+  service: ServiceItem;
+  vendor: VendorDetail | null;
+  eventId?: string;
+}) {
+  const directory = isDirectory(service) || isDirectory(vendor);
+  const note = priceNote(service);
   const kind = priceUnitKind(service.price_unit);
   const unitLabel = priceUnitLabel(service.price_unit);
   const key = quantityKey(kind);
@@ -274,14 +288,28 @@ function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: stri
 
   return (
     <Card className="p-6">
-      <p className="serif text-4xl text-ink">
-        {money(service.price)}
-        {unitLabel ? (
-          <span className="ml-2 text-base text-ink-faint">{unitLabel}</span>
-        ) : null}
-      </p>
+      {note?.replaces ? (
+        <p className="serif text-2xl text-ink">
+          {note.text}
+          {unitLabel && service.price_source === "typical" && service.price_low != null ? (
+            <span className="ml-2 text-base text-ink-faint">{unitLabel}</span>
+          ) : null}
+        </p>
+      ) : (
+        <p className="serif text-4xl text-ink">
+          {money(service.price)}
+          {unitLabel ? (
+            <span className="ml-2 text-base text-ink-faint">{unitLabel}</span>
+          ) : null}
+        </p>
+      )}
+      {note && !note.replaces ? <p className="mt-1 text-xs text-ink-faint">{note.text}</p> : null}
 
-      {key && limits ? (
+      {note?.replaces ? (
+        <p className="mt-1 text-sm text-ink-soft">
+          {service.vendor_name || "This vendor"} doesn&apos;t publish a price for this. Confirm with them.
+        </p>
+      ) : key && limits ? (
         <>
           <p className="mt-1 text-sm text-ink-soft">
             {total != null && phrase ? (
@@ -321,6 +349,23 @@ function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: stri
         </p>
       )}
 
+      {directory && vendor ? (
+        <div className="mt-5 grid gap-3 text-center">
+          <ContactPanel
+            vendor={vendor}
+            vendorName={service.vendor_name || "This vendor"}
+            surface="package_page"
+            eventId={eventId}
+            serviceId={service.service_id}
+          />
+          <LinkButton href={`/vendor?id=${service.vendor_id}`} variant="ghost" size="md">
+            View vendor profile
+          </LinkButton>
+          <div>
+            <OwnerRequestLink vendorId={service.vendor_id} vendorName={service.vendor_name || "this vendor"} />
+          </div>
+        </div>
+      ) : directory ? null : (
       <div className="mt-5 grid gap-2">
         {/* The inquiry form, this package already picked: it reaches the
             vendor, where adding a draft to a plan didn't. */}
@@ -346,11 +391,14 @@ function PricePanel({ service, eventId }: { service: ServiceItem; eventId?: stri
           View vendor profile
         </LinkButton>
       </div>
+      )}
 
-      <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        Changes to this booking — at the event, or after the request is
-        finalized — are at your vendor&apos;s discretion.
-      </p>
+      {directory ? null : (
+        <p className="mt-4 text-xs leading-relaxed text-ink-faint">
+          Changes to this booking — at the event, or after the request is
+          finalized — are at your vendor&apos;s discretion.
+        </p>
+      )}
     </Card>
   );
 }
@@ -467,6 +515,7 @@ function ServiceInner() {
   }, [serviceId]);
 
   const media = useMemo(() => usableMedia(service?.media), [service]);
+  useRecordView(service?.vendor_id, { surface: "package_page", serviceId: service?.service_id, eventId });
 
   if (loading) return <VendorPageSkeleton label="Loading the package…" />;
 
@@ -542,7 +591,7 @@ function ServiceInner() {
           {/* Priced panel sits here on mobile — above the fold, under the facts
               it depends on — and moves to the sticky column on desktop. */}
           <div className="mt-7 lg:hidden">
-            <PricePanel service={service} eventId={eventId} />
+            <PricePanel service={service} vendor={vendor} eventId={eventId} />
           </div>
 
           {service.description ? (
@@ -609,7 +658,7 @@ function ServiceInner() {
         </div>
 
         <aside className="hidden lg:block lg:sticky lg:top-6">
-          <PricePanel service={service} eventId={eventId} />
+          <PricePanel service={service} vendor={vendor} eventId={eventId} />
         </aside>
       </div>
     </div>

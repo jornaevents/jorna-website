@@ -1303,6 +1303,12 @@ export function checkInWithToken(
 
 /** A package the client hearted in Explore, with what Compare shows. */
 export interface SavedPackage {
+  /** Directory listings (backend DECISIONS #77); see lib/listing. */
+  price_source?: "vendor" | "published" | "typical" | "on_request";
+  price_checked_on?: string | null;
+  price_low?: number | null;
+  price_high?: number | null;
+  listing_type?: "member" | "directory";
   service_id: string;
   name: string;
   /** False once the vendor hides or archives it — kept so it doesn't vanish. */
@@ -1413,4 +1419,44 @@ export function acceptSuggestions(
   body: { function_id: string; run_id?: string; add?: string[]; remove?: string[]; performer_count?: number },
 ): Promise<{ added: { service_id: string; booking_id: string }[]; removed: string[] }> {
   return apiFetch(`/events/${eventId}/suggestions/accept`, { method: "POST", body });
+}
+
+// ── Directory listings (backend DECISIONS #77) ────────────────────────
+
+export interface ListingContactDetails {
+  vendor_id: string;
+  phone: string | null;
+  email: string | null;
+  website_url: string | null;
+  instagram_username: string | null;
+}
+
+interface Where {
+  event_id?: string | null;
+  service_id?: string | null;
+  surface?: string | null;
+}
+
+/** Counted once a day per visitor; never worth an error on the page. */
+export function recordView(vendorId: string, where: Where & { visitor_id: string | null }): Promise<unknown> {
+  return apiFetch(`/listings/${vendorId}/views`, { method: "POST", body: where }).catch(() => null);
+}
+
+/** A directory listing's phone and email. Signed in only. */
+export function revealContact(vendorId: string, where: Where): Promise<ListingContactDetails> {
+  return apiFetch<ListingContactDetails>(`/vendors/${vendorId}/contact`, { method: "POST", body: where });
+}
+
+export function recordTap(
+  vendorId: string,
+  tap: Where & { method: "call" | "text" | "email" | "website" | "instagram"; visitor_id: string | null },
+): Promise<unknown> {
+  return apiFetch(`/listings/${vendorId}/taps`, { method: "POST", body: tap }).catch(() => null);
+}
+
+export function sendOwnerRequest(
+  vendorId: string,
+  input: { name: string; email: string; phone?: string | null; action: "claim" | "remove"; message?: string | null; website?: string },
+): Promise<{ received: boolean }> {
+  return apiFetch(`/listings/${vendorId}/owner-requests`, { method: "POST", body: input, auth: false });
 }
