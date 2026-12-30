@@ -95,4 +95,36 @@ test.describe("admin listings", () => {
     await page.getByRole("button", { name: "Mark handled" }).click();
     await expect.poll(() => api.requestsTo("PATCH", "/admin/owner-requests/r1").length).toBe(1);
   });
+
+  test("a saved typical price stays in its row", async ({ page, api }) => {
+    // The row used to go blank after saving, and saving a blank row clears it.
+    await loginAs(page, api, mockUser({ is_admin: true }));
+    const saved: Record<string, unknown>[] = [];
+    api.get("/admin/listings", [listing()]);
+    api.get("/admin/owner-requests", []);
+    api.get("/admin/typical-prices", () => saved);
+    api.get("/admin/typical-prices/published", []);
+    api.put("/admin/typical-prices", () => {
+      const range = {
+        metro: "nj", service_key: "catering", price_unit: "person", low: 40, high: 90, note: null,
+        updated_at: "2026-12-30T12:00:00",
+      };
+      saved.splice(0, saved.length, range);
+      return { ...range, packages_repriced: 1 };
+    });
+
+    await page.goto("admin/listings/");
+    await page.getByRole("tab", { name: "Typical prices" }).click();
+    const row = page.locator("tbody tr").first();
+    await row.getByPlaceholder("Low").fill("40");
+    await row.getByPlaceholder("High").fill("90");
+    await row.getByRole("combobox").selectOption("person");
+    await row.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByText(/saved, 1 package repriced/)).toBeVisible();
+    await expect.poll(() => api.requestsTo("GET", "/admin/typical-prices").length).toBeGreaterThan(1);
+    await expect(row.getByPlaceholder("Low")).toHaveValue("40");
+    await expect(row.getByPlaceholder("High")).toHaveValue("90");
+    await expect(row.getByRole("combobox")).toHaveValue("person");
+  });
 });
