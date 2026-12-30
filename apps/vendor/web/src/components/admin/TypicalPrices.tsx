@@ -183,20 +183,26 @@ export function TypicalPrices({ serviceKeys }: { serviceKeys: string[] }) {
               </tr>
             </thead>
             <tbody>
-              {keys.map((key) => (
-                <Row
-                  key={`${metro}:${key}:${version}`}
-                  metro={metro}
-                  serviceKey={key}
-                  label={labels[key] ?? key}
-                  current={loaded.ranges.find((r) => r.metro === metro && r.service_key === key)}
-                  published={loaded.published.find((p) => p.metro === metro && p.service_key === key)}
-                  onSaved={(m) => {
-                    setNotice(m);
-                    setVersion((v) => v + 1);
-                  }}
-                />
-              ))}
+              {keys.map((key) => {
+                const current = loaded.ranges.find((r) => r.metro === metro && r.service_key === key);
+                return (
+                  <Row
+                    // A row starts over only once its own saved range has loaded.
+                    // Until then it keeps what was typed: a blank row's Save
+                    // would clear the range.
+                    key={`${metro}:${key}:${current?.updated_at ?? "none"}`}
+                    metro={metro}
+                    serviceKey={key}
+                    label={labels[key] ?? key}
+                    current={current}
+                    published={loaded.published.find((p) => p.metro === metro && p.service_key === key)}
+                    onSaved={(m) => {
+                      setNotice(m);
+                      setVersion((v) => v + 1);
+                    }}
+                  />
+                );
+              })}
             </tbody>
           </table>
           {keys.length === 0 ? <p className="text-sm text-ink-faint">No listings in this metro yet.</p> : null}
