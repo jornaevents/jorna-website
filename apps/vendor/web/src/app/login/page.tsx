@@ -163,7 +163,10 @@ function LoginInner() {
       // guided setup, as iOS routes "I am a Vendor" into VendorInfoView. A
       // sign-in goes where it was headed, else by role (defaultLanding).
       // One sign-in for both sides: a client lands in the client app (goTo).
-      goTo(router, mode === "register" ? "/vendor-onboarding" : (await signInLanding(me, next, role)));
+      // Except from a claim link: the listing it claims is their vendor
+      // profile, and setting up another one first would block the claim.
+      const claiming = next?.startsWith("/claim?") ? next : null;
+      goTo(router, mode === "register" ? (claiming ?? "/vendor-onboarding") : (await signInLanding(me, next, role)));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {

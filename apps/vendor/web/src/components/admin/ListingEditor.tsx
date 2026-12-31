@@ -4,7 +4,7 @@
 // details, contact, admins-only notes, its packages through the ordinary
 // package form, and its numbers. Destructive actions confirm in the page.
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError } from "@jorna/shared/lib/api";
 import { Button, Field } from "@jorna/shared/components/ui";
 import { ServicePicker } from "@jorna/shared/components/ServicePicker";
@@ -12,16 +12,20 @@ import { useTaxonomy } from "@jorna/shared/lib/taxonomy";
 import { ServicesManager, type PackageApi } from "@/components/ServicesManager";
 import {
   approveListing,
+  createListingClaim,
   createListingPackage,
   deleteListing,
   deleteListingPackage,
   getListing,
   listingStats,
+  listListingClaims,
   listVendorCategories,
+  revokeListingClaim,
   updateListing,
   updateListingPackage,
   type Listing,
   type ListingFields,
+  type ListingClaim,
   type ListingStats,
   type PriceSource,
 } from "@/lib/jorna";
@@ -160,7 +164,99 @@ function Stats({ vendorId }: { vendorId: string }) {
   );
 }
 
-export function ListingEditor({ vendorId, onClose, onChanged }: { vendorId: string; onClose: () => void; onChanged: () => void }) {
+// A claim link hands the listing to its owner (backend DECISIONS #78). Check
+// it's really them first, e.g. by calling the listed number. The link is
+// shown once, right after it's made; a new one cancels the open ones.
+function ClaimLinks({ vendorId, requestId }: { vendorId: string; requestId?: string }) {
+  const [claims, setClaims] = useState<{ vendorId: string; rows: ListingClaim[] } | null>(null);
+  const [email, setEmail] = useState("");
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const reload = useCallback(
+    () => listListingClaims(vendorId).then((rows) => setClaims({ vendorId, rows })).catch(() => {}),
+    [vendorId],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  async function make(send: boolean) {
+    setBusy(true);
+    setNote(null);
+    try {
+      const c = await createListingClaim(vendorId, {
+        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(requestId ? { request_id: requestId } : {}),
+        send_email: send,
+      });
+      setLink(c.claim_url);
+      setNote(send ? (c.email_sent ? `Emailed to ${c.email}.` : "Made, but the email didn't send. Copy the link instead.") : null);
+      await reload();
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "That didn't go through.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const rows = claims?.vendorId === vendorId ? claims.rows : [];
+  return (
+    <div className="grid gap-3 text-sm">
+      <Field label="Owner's email (optional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+        hint={requestId ? "Leave empty to use the email from their request." : "Needed only to email the link."} />
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => void make(false)}>Make a link</Button>
+        <Button variant="ghost" disabled={busy || (!email.trim() && !requestId)} onClick={() => void make(true)}>
+          Make and email it
+        </Button>
+      </div>
+      {link ? (
+        <div className="grid gap-1 rounded-xl bg-panel p-3">
+          <span className="text-ink-soft">Copy it now; it won&apos;t be shown again.</span>
+          <code className="break-all text-ink">{link}</code>
+          <div>
+            <Button variant="quiet" onClick={() => void navigator.clipboard?.writeText(link).then(() => setNote("Copied."))}>
+              Copy
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {note ? <p className="text-ink-soft">{note}</p> : null}
+      {rows.length ? (
+        <ul className="grid gap-1">
+          {rows.map((c) => (
+            <li key={c.claim_id} className="flex flex-wrap items-center gap-2 text-ink-soft">
+              <span className="text-ink">{c.status}</span>
+              <span>{c.email ?? "no email"}</span>
+              <span className="text-ink-faint">made {c.created_at?.slice(0, 10)}</span>
+              {c.status === "open" ? (
+                <button type="button" className="underline" disabled={busy}
+                  onClick={() => void revokeListingClaim(c.claim_id).then(reload)}>
+                  Cancel
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+export function ListingEditor({
+  vendorId,
+  onClose,
+  onChanged,
+  claimRequestId,
+}: {
+  vendorId: string;
+  onClose: () => void;
+  onChanged: () => void;
+  /** Opened from an owner's request: a claim link made here answers it. */
+  claimRequestId?: string;
+}) {
   const taxonomy = useTaxonomy();
   const [listing, setListing] = useState<Listing | null>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -362,6 +458,10 @@ export function ListingEditor({ vendorId, onClose, onChanged }: { vendorId: stri
 
       <Card title="Views and contacts" hint="Totals only. Contacts are clients revealing the number or opening their site.">
         <Stats vendorId={vendorId} />
+      </Card>
+
+      <Card title="Claim link" hint="For the owner to take the listing over. Check it's really them first, e.g. by calling the listed number.">
+        <ClaimLinks vendorId={vendorId} requestId={claimRequestId} />
       </Card>
     </div>
   );

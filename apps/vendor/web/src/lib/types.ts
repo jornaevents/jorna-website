@@ -262,6 +262,9 @@ export interface VendorSpecialization {
 export interface VendorDetail {
   vendor_id: string;
   user_id: string;
+  /** When the business took over the directory listing Jorna made for it
+   *  (backend DECISIONS #78); null for a vendor who signed up themselves. */
+  claimed_at?: string | null;
   bio?: string | null;
   /** The vendor's first specialization, mirrored here for older display code
    *  (vendor cards, the public profile badge) and as the default category

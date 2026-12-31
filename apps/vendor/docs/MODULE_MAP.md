@@ -160,6 +160,14 @@ always "none, verify manually" until a test runner is added.
   endpoints, no photos); `components/admin/TypicalPrices.tsx` sets each
   metro's ranges beside the prices vendors publish. Calls are the admin
   section at the end of `lib/jorna.ts`.
+- **Claiming a listing (backend DECISIONS #78):** the editor's Claim link
+  card makes a single-use link (`?request=` from an owner request's "Send
+  claim link" fills in their email); `app/claim/page.tsx` is where it lands —
+  a preview, sign-in or sign-up that comes back (`login` sends a sign-up with
+  `next=/claim?…` there instead of onboarding), then the claim, which makes
+  the account a vendor and opens Overview. There
+  `components/vendor/ClaimedWelcome.tsx` shows `/vendors/me/stats` and the
+  prices still to confirm.
 - **Contracts (2026-09, proposals since Phase 2b):**
   - `(vendor)/contracts/page.tsx` — every contract, filterable by whose move
     it is. No list endpoint: it filters `listVendorBookings` to rows with a

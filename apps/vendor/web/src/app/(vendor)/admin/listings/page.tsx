@@ -160,6 +160,7 @@ function ListingsPage() {
   const router = useRouter();
   const params = useSearchParams();
   const openId = params.get("id");
+  const requestId = params.get("request") ?? undefined;
   const [tab, setTab] = useState<Tab>("review");
   const [data, setData] = useState<{ listings: Listing[]; requests: OwnerRequest[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -195,7 +196,7 @@ function ListingsPage() {
   if (openId) {
     return (
       <div className="mx-auto max-w-6xl">
-        <ListingEditor vendorId={openId} onClose={() => open(null)} onChanged={reload} />
+        <ListingEditor vendorId={openId} claimRequestId={requestId} onClose={() => open(null)} onChanged={reload} />
       </div>
     );
   }
@@ -271,7 +272,14 @@ function ListingsPage() {
                       <p className="text-ink-soft">{[r.email, r.phone].filter(Boolean).join(" · ")}</p>
                       {r.message ? <p className="text-ink-faint">{r.message}</p> : null}
                     </div>
-                    <Button variant="ghost" onClick={() => void markOwnerRequest(r.request_id).then(reload)}>Mark handled</Button>
+                    <div className="flex gap-2">
+                      {r.action === "claim" ? (
+                        <Button variant="ghost" onClick={() => router.push(`/admin/listings?id=${r.vendor_id}&request=${r.request_id}`)}>
+                          Send claim link
+                        </Button>
+                      ) : null}
+                      <Button variant="ghost" onClick={() => void markOwnerRequest(r.request_id).then(reload)}>Mark handled</Button>
+                    </div>
                   </li>
                 ))}
               </ul>

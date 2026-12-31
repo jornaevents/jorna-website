@@ -34,6 +34,7 @@ import { Button, Card } from "@jorna/shared/components/ui";
 import { FilterTabs, PageHeader, StatusPill, type Tone } from "@/components/vendor/ui";
 import { Icon } from "@/components/vendor/Icon";
 import { NewMenu } from "@/components/vendor/NewMenu";
+import { ClaimedWelcome } from "@/components/vendor/ClaimedWelcome";
 
 interface Snapshot {
   vendor: VendorDetail;
@@ -648,6 +649,8 @@ function OverviewInner() {
         subtitle={todayLine(leads.needReply, toSign.length, moneyWaiting(snap.bookings))}
         action={<NewMenu />}
       />
+
+      {snap.vendor.claimed_at ? <ClaimedWelcome claimedAt={snap.vendor.claimed_at} /> : null}
 
       {toSign.length ? (
         <section aria-label="Contracts to sign" className="mb-4 grid gap-2">
