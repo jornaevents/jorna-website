@@ -127,4 +127,38 @@ test.describe("admin listings", () => {
     await expect(row.getByPlaceholder("High")).toHaveValue("90");
     await expect(row.getByRole("combobox")).toHaveValue("person");
   });
+
+  test("an owner's claim request gets a claim link emailed to them", async ({ page, api }) => {
+    await loginAs(page, api, mockUser({ is_admin: true }));
+    const claims: Record<string, unknown>[] = [];
+    api.get("/admin/listings", [listing({ hidden: false })]);
+    api.get("/admin/owner-requests", [
+      { request_id: "r1", vendor_id: "lst-1", business_name: "Spice Route Catering", name: "Owner", email: "o@x.com",
+        phone: "732-555-0199", action: "claim", message: null, created_at: null, handled_at: null },
+    ]);
+    api.get("/admin/listings/lst-1", { ...listing({ hidden: false }), packages: [] });
+    api.get("/vendors/categories", { categories: [] });
+    api.get("/admin/listings/lst-1/stats", {
+      views: 0, contacts: 0, clients: 0, contacts_with_event: 0, monthly: [],
+      taps: { call: 0, text: 0, email: 0, website: 0, instagram: 0 },
+      by_event_type: {}, by_event_month: {}, by_guest_count: {}, by_budget: {},
+    });
+    api.get("/admin/listings/lst-1/claims", () => claims);
+    api.post("/admin/listings/lst-1/claims", () => {
+      const row = { claim_id: "c1", vendor_id: "lst-1", email: "o@x.com", request_id: "r1", status: "open",
+        created_at: "2026-12-31T12:00:00", expires_at: "2027-01-30T12:00:00", claimed_at: null };
+      claims.splice(0, claims.length, row);
+      return { ...row, claim_url: "https://jornaevents.com/app/claim?token=abc", email_sent: true };
+    });
+
+    await page.goto("admin/listings/");
+    await page.getByRole("tab", { name: /All listings/ }).click();
+    await page.getByRole("button", { name: "Send claim link" }).click();
+    await expect(page).toHaveURL(/id=lst-1&request=r1/);
+    await page.getByRole("button", { name: "Make and email it" }).click();
+    await expect.poll(() => api.requestsTo("POST", "/admin/listings/lst-1/claims").length).toBe(1);
+    expect(api.requestsTo("POST", "/admin/listings/lst-1/claims")[0].body).toEqual({ request_id: "r1", send_email: true });
+    await expect(page.getByText("Emailed to o@x.com.")).toBeVisible();
+    await expect(page.getByText("https://jornaevents.com/app/claim?token=abc")).toBeVisible();
+  });
 });

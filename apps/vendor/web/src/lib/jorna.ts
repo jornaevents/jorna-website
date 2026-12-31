@@ -1847,6 +1847,77 @@ export function listOwnerRequests(open = true): Promise<OwnerRequest[]> {
   return apiFetch<OwnerRequest[]>(`/admin/owner-requests${query({ open: String(open) })}`);
 }
 
+// ── Claiming a directory listing (backend DECISIONS #78) ──────────────
+
+export interface ListingClaim {
+  claim_id: string;
+  vendor_id: string;
+  email: string | null;
+  request_id: string | null;
+  status: "open" | "claimed" | "revoked" | "expired";
+  created_at: string | null;
+  expires_at: string | null;
+  claimed_at: string | null;
+}
+
+/** Only the response that made it carries the link; it can't be read back. */
+export interface NewListingClaim extends ListingClaim {
+  claim_url: string;
+  email_sent: boolean;
+}
+
+export interface ClaimPreview {
+  vendor_id: string;
+  business_name: string;
+  city: string | null;
+  state: string | null;
+  services: string[];
+  website_url: string | null;
+  package_count: number;
+  expires_at: string;
+}
+
+export interface ClaimResult {
+  vendor_id: string;
+  business_name: string;
+  claimed_at: string;
+  prices_to_confirm: number;
+}
+
+export interface MyStats extends ListingStats {
+  claimed_at: string | null;
+  /** Packages still showing a price Jorna listed (published, typical, on request). */
+  prices_to_confirm: number;
+}
+
+export function createListingClaim(
+  vendorId: string,
+  input: { email?: string; request_id?: string; send_email?: boolean } = {},
+): Promise<NewListingClaim> {
+  return apiFetch<NewListingClaim>(`/admin/listings/${vendorId}/claims`, { method: "POST", body: input });
+}
+
+export function listListingClaims(vendorId: string): Promise<ListingClaim[]> {
+  return apiFetch<ListingClaim[]>(`/admin/listings/${vendorId}/claims`);
+}
+
+export function revokeListingClaim(claimId: string): Promise<ListingClaim> {
+  return apiFetch<ListingClaim>(`/admin/claims/${claimId}`, { method: "DELETE" });
+}
+
+// The token travels in the body so it stays out of server logs.
+export function previewClaim(token: string): Promise<ClaimPreview> {
+  return apiFetch<ClaimPreview>("/claims/preview", { method: "POST", body: { token }, auth: false });
+}
+
+export function claimListing(token: string): Promise<ClaimResult> {
+  return apiFetch<ClaimResult>("/claims", { method: "POST", body: { token } });
+}
+
+export function getMyStats(): Promise<MyStats> {
+  return apiFetch<MyStats>("/vendors/me/stats");
+}
+
 export function markOwnerRequest(requestId: string, handled = true): Promise<OwnerRequest> {
   return apiFetch<OwnerRequest>(`/admin/owner-requests/${requestId}`, { method: "PATCH", body: { handled } });
 }
